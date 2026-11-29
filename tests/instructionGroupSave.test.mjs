@@ -13,5 +13,5 @@ test("grouped saves require the migration-specific function and missing updates 
   assert.equal(recipeSaveRpc([{ group_label: "Dough" }]), "save_recipe_with_instruction_groups");
   assert.equal(recipeSaveRpc([{ group_label: null }]), "save_recipe_atomic");
   assert.match(recipeSaveError({ code: "PGRST202", message: "not found" }, recipeSaveRpc([{ group_label: "Dough" }]), "failed"), /database update/);
-  assert.equal(recipeSaveError({ code: "42501", message: "Permission denied" }, recipeSaveRpc([{ group_label: "Dough" }]), "failed"), "Permission denied");
+  assert.equal(recipeSaveError({ code: "42501", message: "Raw database details" }, recipeSaveRpc([{ group_label: "Dough" }]), "Could not save recipe"), "Could not save recipe. Please try again. Your changes are still here.");
 });

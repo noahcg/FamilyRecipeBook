@@ -3,14 +3,14 @@
 import { instructionNumbers } from "@/lib/instructionNumbering";
 import { mediaUrl } from "@/lib/media";
 import { Fragment, useEffect, useMemo, useState, useRef, type RefObject } from "react";
-import { useForm, useFieldArray, useWatch, type Resolver } from "react-hook-form";
+import { useForm, useFieldArray, useWatch, type FieldPath, type Resolver, type UseFormRegisterReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowDown, ArrowUp, Camera, CheckCircle2, ChevronDown, ClipboardPaste, FileUp, GripVertical, ImagePlus, Plus, Search, Trash2, WandSparkles, X } from "lucide-react";
 import { clsx } from "clsx";
 import { Button, Input, Select, Textarea } from "@/components/ui";
 import { improveRecipeImportWithOpenAI } from "@/lib/actions/recipeImageImport";
-import { createRecipeSchema, type CreateRecipeInput } from "@/lib/validators/recipe";
+import { createRecipeSchema, recipeTitleLength, RECIPE_TITLE_MAX_LENGTH, RECIPE_TITLE_LENGTH_MESSAGE, type CreateRecipeInput } from "@/lib/validators/recipe";
 import {
   createRecipe,
   createRecipesBatch,
@@ -42,6 +42,45 @@ function getArrayErrorMessage(error: unknown) {
     return typeof message === "string" ? message : null;
   }
   return null;
+}
+
+function RecipeTitleField({
+  registration,
+  length,
+  error,
+  hint,
+}: {
+  registration: UseFormRegisterReturn<"title">;
+  length: number;
+  error?: string;
+  hint?: string;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Input
+        id="recipe-title"
+        label="Recipe title"
+        required
+        placeholder="e.g. Grandma's Apple Pie"
+        className={error ? "border-danger focus:border-danger" : undefined}
+        aria-invalid={error ? "true" : undefined}
+        aria-describedby={`recipe-title-count${error ? " recipe-title-error" : hint ? " recipe-title-hint" : ""}`}
+        {...registration}
+      />
+      <div className="flex items-start gap-3 text-xs">
+        <div className="min-w-0 flex-1">
+          {error ? (
+            <p id="recipe-title-error" role="alert" className="font-medium text-danger">{error}</p>
+          ) : hint ? (
+            <p id="recipe-title-hint" className="text-ink-soft">{hint}</p>
+          ) : null}
+        </div>
+        <p id="recipe-title-count" className={clsx("shrink-0 whitespace-nowrap", length > RECIPE_TITLE_MAX_LENGTH ? "text-danger" : "text-ink-soft")}>
+          {length} / {RECIPE_TITLE_MAX_LENGTH}
+        </p>
+      </div>
+    </div>
+  );
 }
 
 interface RecipeFormProps {
@@ -269,6 +308,9 @@ export function RecipeForm({
   const router = useRouter();
   const { metricUnits } = useAccount();
   const { userId } = useUser();
+  const formRef = useRef<HTMLFormElement>(null);
+  const saveErrorRef = useRef<HTMLParagraphElement>(null);
+  const persistedBookId = useRef(bookId);
   const fileRef = useRef<HTMLInputElement>(null);
   const importFileRef = useRef<HTMLInputElement>(null);
   const ingredientKeypadRef = useRef<HTMLDivElement>(null);
@@ -359,9 +401,12 @@ export function RecipeForm({
     setValue,
     getValues,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<CreateRecipeInput>({
     resolver: zodResolver(createRecipeSchema) as Resolver<CreateRecipeInput>,
+    mode: "onTouched",
+    shouldFocusError: false,
     defaultValues: recipe
       ? {
           title: recipe.title,
@@ -375,7 +420,7 @@ export function RecipeForm({
           story: recipe.story ?? "",
           prep_minutes: recipe.prep_minutes ?? undefined,
           cook_minutes: recipe.cook_minutes ?? undefined,
-          servings: recipe.servings ?? undefined,
+          servings: recipe.servings,
           category: recipe.category?.name ?? "",
           tags: recipe.tags ?? [],
           import_method: recipe.import_method,
@@ -400,6 +445,7 @@ export function RecipeForm({
           photo_source_url: null,
           source_name: "",
           story: "",
+          servings: null,
           tags: [],
           import_method: undefined,
           source_url: "",
@@ -457,6 +503,8 @@ export function RecipeForm({
 
   const selectedCategory = useWatch({ control, name: "category" });
   const watchedTitle = useWatch({ control, name: "title" });
+  const titleLength = recipeTitleLength(watchedTitle ?? "");
+  const titleError = errors.title?.message ?? (titleLength > RECIPE_TITLE_MAX_LENGTH ? RECIPE_TITLE_LENGTH_MESSAGE : undefined);
   const watchedIngredients = useWatch({ control, name: "ingredients" });
   const watchedInstructions = useWatch({ control, name: "instructions" });
   const stepNumbers = instructionNumbers(watchedInstructions ?? []);
@@ -982,98 +1030,141 @@ export function RecipeForm({
     );
   }
 
+  function focusSaveError() {
+    requestAnimationFrame(() => {
+      const invalidField = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      (invalidField ?? saveErrorRef.current)?.focus();
+    });
+  }
+
+  function showSaveFailure(result: { error: string; fieldErrors?: Record<string, string> }) {
+    setServerError(result.error);
+    for (const [path, message] of Object.entries(result.fieldErrors ?? {})) {
+      setError(path as FieldPath<CreateRecipeInput>, { type: "server", message });
+    }
+    if (result.fieldErrors && entryMode !== "manual") setEntryMode("manual");
+    focusSaveError();
+  }
+
   async function onSubmit(data: CreateRecipeInput) {
     setServerError(null);
-    const savedFields = unitSource
-      ? restoreUneditedSource(data, unitSource, projectionMetric)
-      : { ingredients: data.ingredients, instructions: data.instructions };
+    try {
+      const savedFields = unitSource
+        ? restoreUneditedSource(data, unitSource, projectionMetric)
+        : { ingredients: data.ingredients, instructions: data.instructions };
 
-    let photoUrl = data.photo_url ?? null;
+      let photoUrl = data.photo_url ?? null;
 
-    if (photoFile && userId) {
-      const uploaded = await uploadRecipeImage(photoFile, userId);
-      if ("error" in uploaded) {
-        setServerError(uploaded.error);
-        return;
-      }
-      photoUrl = uploaded.url;
-    }
-
-    // Auto-fill from Pexels so the recipe page never renders empty placeholder
-    // areas. The photo is only picked for new recipes, but a missing
-    // description is filled on every save — including existing recipes — so
-    // older recipes can be backfilled just by opening Edit and saving.
-    let description = data.description;
-    const photoAttribution: Pick<
-      CreateRecipeInput,
-      "photo_source" | "photo_author" | "photo_author_url" | "photo_source_url"
-    > = {
-      photo_source: data.photo_source,
-      photo_author: data.photo_author,
-      photo_author_url: data.photo_author_url,
-      photo_source_url: data.photo_source_url,
-    };
-    const ingredientNames = data.ingredients.map((i) => i.item).filter(Boolean);
-
-    if (!photoUrl && !isEdit) {
-      const candidates = await searchRecipeImages(data.title, ingredientNames);
-      const auto = candidates[0];
-      if (auto) {
-        photoUrl = auto.image_url;
-        photoAttribution.photo_source = "Pexels";
-        photoAttribution.photo_author = auto.photographer;
-        photoAttribution.photo_author_url = auto.photographer_url;
-        photoAttribution.photo_source_url = auto.source_url;
-      }
-    }
-
-    if (!description?.trim()) {
-      const generated = await generateRecipeDescription(data.title, ingredientNames);
-      if (generated) description = generated;
-    }
-
-    const payload = {
-      ...data,
-      ...savedFields,
-      ...photoAttribution,
-      description,
-      photo_url: photoUrl,
-      import_method: recipeImportedViaUpload ? "image_upload" : data.import_method,
-    } satisfies CreateRecipeInput;
-
-    const targetBookId = resolvedSelectedBookId || bookId;
-
-    if (isEdit && recipe) {
-      if (targetBookId !== bookId) {
-        const moveResult = await moveRecipeToBook(bookId, recipe.id, targetBookId);
-        if (!moveResult.success) {
-          setServerError(moveResult.error);
+      if (photoFile && userId) {
+        const uploaded = await uploadRecipeImage(photoFile, userId);
+        if ("error" in uploaded) {
+          showSaveFailure({ error: uploaded.error });
           return;
+        }
+        photoUrl = uploaded.url;
+        // Keep the successful upload for retries if a later save fails.
+        setValue("photo_url", photoUrl, { shouldDirty: true });
+        setPhotoPreview(photoUrl);
+        setPhotoFile(null);
+      }
+
+      // Auto-fill from Pexels so the recipe page never renders empty placeholder
+      // areas. The photo is only picked for new recipes, but a missing
+      // description is filled on every save — including existing recipes — so
+      // older recipes can be backfilled just by opening Edit and saving.
+      let description = data.description;
+      const photoAttribution: Pick<
+        CreateRecipeInput,
+        "photo_source" | "photo_author" | "photo_author_url" | "photo_source_url"
+      > = {
+        photo_source: data.photo_source,
+        photo_author: data.photo_author,
+        photo_author_url: data.photo_author_url,
+        photo_source_url: data.photo_source_url,
+      };
+      const ingredientNames = data.ingredients.map((i) => i.item).filter(Boolean);
+
+      if (!photoUrl && !isEdit) {
+        try {
+          const candidates = await searchRecipeImages(data.title, ingredientNames);
+          const auto = candidates[0];
+          if (auto) {
+            photoUrl = auto.image_url;
+            photoAttribution.photo_source = "Pexels";
+            photoAttribution.photo_author = auto.photographer;
+            photoAttribution.photo_author_url = auto.photographer_url;
+            photoAttribution.photo_source_url = auto.source_url;
+            setValue("photo_url", photoUrl, { shouldDirty: true });
+            setValue("photo_source", "Pexels");
+            setValue("photo_author", auto.photographer);
+            setValue("photo_author_url", auto.photographer_url);
+            setValue("photo_source_url", auto.source_url);
+          }
+        } catch {
+          // Optional photo search must not prevent saving the entered recipe.
         }
       }
 
-      const result = await updateRecipe(targetBookId, recipe.id, payload);
-      if (!result.success) {
-        setServerError(result.error);
-        return;
+      if (!description?.trim()) {
+        try {
+          const generated = await generateRecipeDescription(data.title, ingredientNames);
+          if (generated) description = generated;
+        } catch {
+          // Optional description generation must not prevent saving.
+        }
       }
-      router.push(
-        onSuccessRedirect ?? `/app/books/${targetBookId}/recipes/${recipe.id}`
-      );
-    } else {
-      const result = await createRecipe(targetBookId, payload as CreateRecipeInput);
-      if (!result.success) {
-        setServerError(result.error);
-        return;
+
+      const payload = {
+        ...data,
+        ...savedFields,
+        ...photoAttribution,
+        description,
+        photo_url: photoUrl,
+        import_method: recipeImportedViaUpload ? "image_upload" : data.import_method,
+      } satisfies CreateRecipeInput;
+
+      const targetBookId = resolvedSelectedBookId || bookId;
+
+      if (isEdit && recipe) {
+        if (targetBookId !== persistedBookId.current) {
+          const moveResult = await moveRecipeToBook(persistedBookId.current, recipe.id, targetBookId);
+          if (!moveResult.success) {
+            showSaveFailure(moveResult);
+            return;
+          }
+          persistedBookId.current = targetBookId;
+        }
+
+        const result = await updateRecipe(targetBookId, recipe.id, payload);
+        if (!result.success) {
+          showSaveFailure(result);
+          return;
+        }
+        router.push(
+          onSuccessRedirect ?? `/app/books/${targetBookId}/recipes/${recipe.id}`
+        );
+      } else {
+        const result = await createRecipe(targetBookId, payload as CreateRecipeInput);
+        if (!result.success) {
+          showSaveFailure(result);
+          return;
+        }
+        router.push(
+          onSuccessRedirect ?? `/app/books/${targetBookId}/recipes/${result.data.id}`
+        );
       }
-      router.push(
-        onSuccessRedirect ?? `/app/books/${targetBookId}/recipes/${result.data.id}`
-      );
+    } catch {
+      showSaveFailure({ error: "We couldn't save your recipe. Your changes are still here. Check your connection and try again." });
     }
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="pb-10">
+    <form ref={formRef} noValidate onSubmit={(event) => {
+      void handleSubmit(onSubmit, () => {
+        if (entryMode !== "manual") setEntryMode("manual");
+        focusSaveError();
+      })(event);
+    }} className="pb-10">
       {showPasteEntry && (
         <div className="mb-6 flex w-full rounded-full border border-line bg-paper-soft p-1 shadow-xs sm:inline-flex sm:w-auto">
           {[
@@ -1332,33 +1423,41 @@ export function RecipeForm({
         {/* ── Details ── */}
         <section className={sectionCardClassName}>
           {/* Timing + servings + category */}
-          <div>
+          <div className="@container">
             <p className="text-sm font-semibold text-ink mb-3">Details</p>
-            <div className="grid grid-cols-3 gap-3">
-              <Input
-                label="Prep (min)"
-                type="number"
-                min={0}
-                placeholder="15"
-                error={errors.prep_minutes?.message}
-                {...register("prep_minutes")}
-              />
-              <Input
-                label="Cook (min)"
-                type="number"
-                min={0}
-                placeholder="45"
-                error={errors.cook_minutes?.message}
-                {...register("cook_minutes")}
-              />
-              <Input
-                label="Servings"
-                type="number"
-                min={1}
-                placeholder="4"
-                error={errors.servings?.message}
-                {...register("servings")}
-              />
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 @xs:grid-cols-3">
+              <label htmlFor="recipe-prep-minutes" className="col-start-1 row-start-1 text-sm font-semibold text-ink">Prep (min)</label>
+              <div className="col-start-1 row-start-2 min-w-0">
+                <Input
+                  id="recipe-prep-minutes"
+                  type="number"
+                  min={0}
+                  placeholder="15"
+                  error={errors.prep_minutes?.message}
+                  {...register("prep_minutes")}
+                />
+              </div>
+              <label htmlFor="recipe-cook-minutes" className="col-start-2 row-start-1 text-sm font-semibold text-ink">Cook (min)</label>
+              <div className="col-start-2 row-start-2 min-w-0">
+                <Input
+                  id="recipe-cook-minutes"
+                  type="number"
+                  min={0}
+                  placeholder="45"
+                  error={errors.cook_minutes?.message}
+                  {...register("cook_minutes")}
+                />
+              </div>
+              <label htmlFor="recipe-servings" className="col-span-2 col-start-1 row-start-3 mt-1.5 text-sm font-semibold text-ink @xs:col-span-1 @xs:col-start-3 @xs:row-start-1 @xs:mt-0">Servings (optional)</label>
+              <div className="col-span-2 col-start-1 row-start-4 min-w-0 @xs:col-span-1 @xs:col-start-3 @xs:row-start-2">
+                <Input
+                  id="recipe-servings"
+                  inputMode="numeric"
+                  placeholder="Unknown"
+                  error={errors.servings?.message}
+                  {...register("servings")}
+                />
+              </div>
             </div>
             <div className="mt-4">
               <label className="text-sm font-semibold text-ink block mb-2">
@@ -1410,13 +1509,7 @@ export function RecipeForm({
           <p className={sectionHeadingClassName}>About this recipe</p>
           {/* Core fields */}
           <div className="space-y-4">
-            <Input
-              label="Recipe title"
-              required
-              placeholder="e.g. Grandma's Apple Pie"
-              error={errors.title?.message}
-              {...register("title")}
-            />
+            <RecipeTitleField registration={register("title")} length={titleLength} error={titleError} />
             <Input
               label="Who is this from?"
               placeholder="e.g. Grandma Rose"
@@ -1557,13 +1650,15 @@ export function RecipeForm({
                         placeholder="Ingredient"
                         required
                         aria-label={`Ingredient ${index + 1} name, required`}
+                        aria-invalid={errors.ingredients?.[index]?.item ? "true" : undefined}
+                        aria-describedby={errors.ingredients?.[index]?.item ? `ingredient-${index}-error` : undefined}
                         onFocus={() => {
                           setActiveIngredientKeypad(null);
                         }}
                         {...register(`ingredients.${index}.item`)}
                       />
                       {errors.ingredients?.[index]?.item && (
-                        <p className="text-xs text-danger mt-0.5">
+                        <p id={`ingredient-${index}-error`} role="alert" className="text-xs text-danger mt-0.5">
                           {errors.ingredients[index]?.item?.message}
                         </p>
                       )}
@@ -1661,11 +1756,13 @@ export function RecipeForm({
                       placeholder={`Step ${stepNumbers[index] ?? index + 1}`}
                       required
                       aria-label={`Step ${stepNumbers[index] ?? index + 1}${watchedInstructions?.[index]?.group_label ? ` in ${watchedInstructions[index].group_label}` : ""}, required`}
+                      aria-invalid={errors.instructions?.[index]?.body ? "true" : undefined}
+                      aria-describedby={errors.instructions?.[index]?.body ? `instruction-${index}-error` : undefined}
                       rows={2}
                       {...register(`instructions.${index}.body`)}
                     />
                     {errors.instructions?.[index]?.body && (
-                      <p className="text-xs text-danger mt-0.5">
+                      <p id={`instruction-${index}-error`} role="alert" className="text-xs text-danger mt-0.5">
                         {errors.instructions[index]?.body?.message}
                       </p>
                     )}
@@ -1698,7 +1795,7 @@ export function RecipeForm({
         </section>
 
         {serverError && (
-          <p className="text-sm text-danger font-medium">{serverError}</p>
+          <p ref={saveErrorRef} role="alert" tabIndex={-1} className="text-sm text-danger font-medium">{serverError}</p>
         )}
 
         <div className="flex gap-3">
@@ -1826,13 +1923,11 @@ export function RecipeForm({
                   </div>
                 </div>
                 <div className="mt-3 rounded-md border border-green-sage/25 bg-white-soft/70 p-3">
-                  <Input
-                    label="Recipe title"
-                    required
-                    placeholder="e.g. Grandma's Apple Pie"
+                  <RecipeTitleField
+                    registration={register("title")}
+                    length={titleLength}
+                    error={titleError}
                     hint="We pulled this from your paste — edit it if needed."
-                    error={errors.title?.message}
-                    {...register("title")}
                   />
                 </div>
                 {Boolean(pasteDetails.prep_minutes || pasteDetails.cook_minutes || pasteDetails.servings) && (
@@ -1893,7 +1988,7 @@ export function RecipeForm({
               </p>
             )}
             {serverError && (
-              <p className="text-sm text-danger font-medium">{serverError}</p>
+              <p ref={saveErrorRef} role="alert" tabIndex={-1} className="text-sm text-danger font-medium">{serverError}</p>
             )}
 
             <div className="@container space-y-3 border-t border-line pt-4">

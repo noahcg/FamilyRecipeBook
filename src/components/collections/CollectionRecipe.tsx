@@ -46,7 +46,7 @@ export function CollectionRecipe({ collection, recipe }: CollectionRecipeProps) 
         <section className="grid gap-8 border-b border-line-soft py-7 lg:grid-cols-[minmax(0,1fr)_330px] xl:grid-cols-[minmax(0,1fr)_360px]">
           <div>{recipe.description && <p className="max-w-3xl whitespace-pre-line text-base leading-relaxed text-ink-muted">{recipe.description}</p>}</div>
           <dl className="grid grid-cols-2 gap-4 border-line-soft text-sm lg:border-l lg:pl-8">
-            {[["Servings", recipe.servings ?? "Family"], ["Cook", recipe.cook_minutes != null ? formatDuration(recipe.cook_minutes) || "0 min" : "Anytime"], ["Prep", recipe.prep_minutes != null ? formatDuration(recipe.prep_minutes) || "0 min" : "Anytime"]].map(([label, value]) => <div key={label}><dt className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">{label}</dt><dd className="mt-1 font-bold text-green-deep">{value}</dd></div>)}
+            {[["Servings", recipe.servings ?? "Not specified"], ["Cook", recipe.cook_minutes != null ? formatDuration(recipe.cook_minutes) || "0 min" : "Anytime"], ["Prep", recipe.prep_minutes != null ? formatDuration(recipe.prep_minutes) || "0 min" : "Anytime"]].map(([label, value]) => <div key={label}><dt className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">{label}</dt><dd className="mt-1 font-bold text-green-deep">{value}</dd></div>)}
           </dl>
         </section>
         <div className="grid gap-10 py-8 lg:grid-cols-[minmax(0,1fr)_330px] xl:grid-cols-[minmax(0,1fr)_360px]">

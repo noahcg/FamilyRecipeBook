@@ -45,6 +45,24 @@ test('recipe saves are atomic and retain authenticated permissions', async t => 
     assert.equal((await db.query('select * from recipe_id_reservations')).rows.length,0);
   });
   const recipe=(await rpc(owner,null,{title:'Original'})).rows[0].recipe;
+  await t.test('unknown, known, omitted and explicitly cleared servings survive reopening', async () => {
+    const reopen = async () => (await as(owner, () => db.query('select servings from recipes where id=$1', [recipe.id]))).rows[0].servings;
+    assert.equal(recipe.servings, null);
+    assert.equal(await reopen(), null);
+    await rpc(owner, recipe.id, { story: 'Unknown count' }, null, null);
+    assert.equal(await reopen(), null);
+    await rpc(owner, recipe.id, { servings: 4 }, null, null);
+    assert.equal(await reopen(), 4);
+    await rpc(owner, recipe.id, { description: 'Unrelated edit' }, null, null);
+    assert.equal(await reopen(), 4);
+    await rpc(owner, recipe.id, { servings: null }, null, null);
+    assert.equal(await reopen(), null);
+    // Grouped instruction saves delegate to the same nullable/partial writer.
+    await as(owner, () => db.query('select save_recipe_with_instruction_groups($1,$2,$3::jsonb,null,$4::jsonb)',
+      [book, recipe.id, JSON.stringify({ servings: null }), JSON.stringify([{body:'Mix',group_label:'Dough'}])]));
+    assert.equal(await reopen(), null);
+    await rpc(owner, recipe.id, {}, null, [{body:'Mix'}]);
+  });
   await t.test('failed replacement preserves header, ingredient and instruction IDs',async()=>{
     const beforeIngredients=(await db.query('select * from recipe_ingredients where recipe_id=$1',[recipe.id])).rows;
     const beforeInstructions=(await db.query('select * from recipe_instructions where recipe_id=$1',[recipe.id])).rows;
