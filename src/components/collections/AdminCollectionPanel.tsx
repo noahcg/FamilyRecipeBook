@@ -8,7 +8,7 @@ import { BOOK_COVER_COLORS } from "@/lib/bookCovers";
 import { configureOfficialCollection } from "@/lib/actions/officialCollections";
 import type { ConfigureCollectionInput } from "@/lib/validators/officialCollection";
 
-export function AdminCollectionPanel({ initial, baseUrl }: { initial: ConfigureCollectionInput; baseUrl: string }) {
+export function AdminCollectionPanel({ initial, baseUrl, readerCount }: { initial: ConfigureCollectionInput; baseUrl: string; readerCount: number | null }) {
   const router = useRouter();
   const [values, setValues] = useState(initial);
   const [published, setPublished] = useState(initial.published);
@@ -38,6 +38,11 @@ export function AdminCollectionPanel({ initial, baseUrl }: { initial: ConfigureC
   return (
     <Card id="home-cooked-collection" className="mt-6 scroll-mt-6">
       <h2 className="text-xl font-bold text-green-deep">Home Cooked collection</h2>
+      <div className="mt-4 rounded-sm bg-green-pale p-4">
+        <p className="text-sm font-bold text-green-deep">On bookshelves</p>
+        <p className="mt-1 text-3xl font-bold tabular-nums text-green-deep">{readerCount === null ? "Unavailable" : readerCount.toLocaleString("en-US")}</p>
+        <p className="mt-1 text-sm text-ink-muted">{readerCount === null ? "The count could not be loaded. Reload the page to try again." : "Accounts that currently have this collection on their bookshelf. Visible only in Admin."}</p>
+      </div>
       <p className="mt-2 text-sm text-ink-muted">Publish this cookbook as a free, read-only collection. Visitors see the cover, description, and chapter list with recipe counts, then sign in to add it. Your recipe changes appear for all readers.</p>
       <p className="mt-2 text-sm text-ink-muted">You must be its only member, with no active invitations and only recipes you created. Collection readers never become family members. Only you can edit the source cookbook while it is designated as a collection.</p>
       <div className="mt-5 grid gap-6 sm:grid-cols-[minmax(0,1fr)_140px]">

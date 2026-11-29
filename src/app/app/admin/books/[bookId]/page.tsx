@@ -122,9 +122,14 @@ export default async function AdminBookDetailPage({ params }: Props) {
   const inviteRows = (invites ?? []) as AdminInviteRow[];
   const members = bookDetail.members ?? [];
   const collectionRes = bookDetail.owner_id === adminUser.id
-    ? await admin.from("official_collections").select("slug,title,description,cover_style,published").eq("book_id", bookId).maybeSingle()
+    ? await admin.from("official_collections").select("id,slug,title,description,cover_style,published").eq("book_id", bookId).maybeSingle()
     : null;
   const collection = collectionRes?.data;
+  // Only the owning admin receives an aggregate. Never fetch reader rows.
+  const readerCountRes = collection
+    ? await admin.from("official_collection_readers").select("collection_id", { count: "exact", head: true }).eq("collection_id", collection.id)
+    : null;
+  const readerCount = readerCountRes ? (readerCountRes.error ? null : readerCountRes.count) : 0;
   const sourceColor = resolveCoverColor(bookDetail.cover_style, bookId);
 
   return (
@@ -156,7 +161,7 @@ export default async function AdminBookDetailPage({ params }: Props) {
           <SupportStat label="Created" value={formatDate(bookDetail.created_at)} icon={<Clock size={20} />} />
         </section>
 
-        {bookDetail.owner_id === adminUser.id && (collectionRes?.error ? <p className="mt-6 text-sm text-ink-muted">Collection publishing is unavailable. Apply the official collections migration before using these controls.</p> : <AdminCollectionPanel baseUrl={getAppBaseUrl()} initial={{
+        {bookDetail.owner_id === adminUser.id && (collectionRes?.error ? <p className="mt-6 text-sm text-ink-muted">Collection publishing is unavailable. Apply the official collections migration before using these controls.</p> : <AdminCollectionPanel baseUrl={getAppBaseUrl()} readerCount={readerCount} initial={{
           bookId,
           slug: collection?.slug ?? "",
           title: collection?.title ?? bookDetail.title,

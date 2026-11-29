@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.2] - 2026-11-29
+
+### Updates
+
+- Show the current bookshelf count for a free collection to its owning admin, without fetching or displaying reader details.
+
 ## [1.2.1] - 2026-11-16
 
 ### Updates
