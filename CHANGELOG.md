@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.6] - 2026-11-30
+
+### Fixes
+
+- Let the homepage paper texture scroll continuously behind the mobile browser toolbar.
+
 ## [1.2.5] - 2026-11-30
 
 ### Updates

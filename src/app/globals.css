@@ -297,6 +297,14 @@ select:focus-visible {
   opacity: 0.04;
 }
 
+/* Safari can clip the fixed grain at its toolbar. The landing page's
+   scrolling background already paints both paper and noise. */
+@media (display-mode: browser) and (pointer: coarse) {
+  .landing-page.paper-texture::before {
+    content: none;
+  }
+}
+
 .cookbook-sidebar {
   background: rgba(255, 252, 246, 0.82);
 }

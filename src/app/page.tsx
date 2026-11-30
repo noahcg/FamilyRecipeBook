@@ -41,7 +41,7 @@ function FeatureCopy({
 
 export default function LandingPage() {
   return (
-    <div className="relative app-paper-bg paper-texture min-h-screen overflow-hidden text-ink">
+    <div className="landing-page relative app-paper-bg paper-texture min-h-screen overflow-hidden text-ink">
       <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[420px] sm:h-[640px] xl:h-[820px]">
         <div className="relative mx-auto h-full w-full max-w-[1900px]">
           <div
