@@ -5,7 +5,8 @@
 ### Updates
 
 - HC-FB-003: Explain Free and Plus cookbook collaboration before signup, in pricing, and when sending or opening invitations. Family members can read recipes and add notes or memories. Invited Contributors can add recipes when the cookbook owner has Plus.
-- Improve homepage text contrast over the cookbook photo between the mobile and desktop layouts (640–1023px).
+- Improve homepage body text contrast over the cookbook photo at tablet widths (640–1023px).
+- Give the mobile homepage more space around signup, with the Free and Plus descriptions displayed below the signup button.
 
 ## [1.2.4] - 2026-11-29
 
