@@ -1,71 +1,68 @@
 "use server";
 
+import { z } from "zod";
 import { runCloudflareTask } from "@/lib/ai/cloudflare";
-import { buildRecipeDescriptionMessages } from "@/lib/ai/prompts";
+import { buildRecipeDescriptionMessages, recipeDescriptionOptions, selectRecipeDescriptionOption } from "@/lib/ai/prompts";
 import { consumeAiTaskThrottle } from "@/lib/ai/throttle";
 import { requireUser } from "@/lib/auth";
+import { canContribute, canEditRecipe } from "@/lib/permissions";
+import { createClient } from "@/lib/supabase/server";
+import { recipeDescriptionSourceSchema } from "@/lib/validators/recipe";
 
-// Generates a short, warm one-line description for a recipe that the user
-// left blank. Mirrors the auto-image flow in pexels.ts: the same Cloudflare
-// Workers AI fetch pattern, called only when the user hasn't written their own.
+const suggestionRequest = z.object({
+  bookId: z.uuid(),
+  recipeId: z.uuid().optional(),
+  source: recipeDescriptionSourceSchema,
+});
 
-// Schema caps description at 500 chars; leave headroom and trim on a sentence
-// boundary so the paragraph never ends mid-word.
-const MAX_DESCRIPTION = 480;
-
-// Tidy the model output into a clean single-paragraph blurb. Collapses any
-// line breaks the model adds, strips quotes/markdown, and trims to the last
-// complete sentence that fits under the limit.
-function cleanDescription(raw: string): string {
-  const cleaned = raw
-    .replace(/\s+/g, " ")
-    .replace(/^["'*_\s]+/, "")
-    .replace(/["'*_]+$/, "")
-    .trim();
-
-  if (cleaned.length <= MAX_DESCRIPTION) return cleaned;
-
-  const truncated = cleaned.slice(0, MAX_DESCRIPTION);
-  const lastSentenceEnd = Math.max(
-    truncated.lastIndexOf(". "),
-    truncated.lastIndexOf("! "),
-    truncated.lastIndexOf("? ")
-  );
-  // Prefer a clean sentence break; fall back to the last word boundary.
-  if (lastSentenceEnd > 160) return truncated.slice(0, lastSentenceEnd + 1);
-  const lastSpace = truncated.lastIndexOf(" ");
-  return `${truncated.slice(0, lastSpace > 0 ? lastSpace : MAX_DESCRIPTION).trim()}…`;
-}
-
-/**
- * Generates a short description for a recipe from its title and ingredients.
- * Returns the description, or null if Cloudflare is not configured or the
- * model returns nothing usable.
- *
- * Called only when the user has not written their own description.
- */
-export async function generateRecipeDescription(
-  title: string,
-  ingredients: string[]
-): Promise<string | null> {
+export async function generateRecipeDescription(input: unknown) {
   const user = await requireUser();
-  if (!consumeAiTaskThrottle(user.id, "recipeDescription")) return null;
-  const safeTitle = title.trim().slice(0, 200);
-  if (!safeTitle) return null;
-  const safeIngredients = ingredients
-    .slice(0, 8)
-    .map((ingredient) => ingredient.trim().slice(0, 200))
-    .filter(Boolean);
+  const parsed = suggestionRequest.safeParse(input);
+  if (!parsed.success) {
+    return { success: false as const, error: "Check the recipe title, ingredients, steps and story before trying again." };
+  }
+
+  const { bookId, recipeId, source } = parsed.data;
+  const supabase = await createClient();
+  const { data: member } = await supabase.from("book_members").select("role")
+    .eq("book_id", bookId).eq("user_id", user.id).maybeSingle();
+  if (recipeId) {
+    const { data: recipe } = await supabase.from("recipes").select("created_by")
+      .eq("book_id", bookId).eq("id", recipeId).maybeSingle();
+    if (!recipe || !canEditRecipe(member?.role ?? null, recipe.created_by === user.id)) {
+      return { success: false as const, error: "You don’t have permission to edit this recipe." };
+    }
+  } else if (!canContribute(member?.role ?? null)) {
+    return { success: false as const, error: "You don’t have permission to add recipes to this cookbook." };
+  }
+
+  const options = recipeDescriptionOptions(
+    source.ingredients.map(({ item }) => item),
+    source.instructions.map(({ body }) => body),
+    source.story,
+  );
+  if (!options.length) {
+    return { success: false as const, error: "Add a few ingredient names before asking for a description." };
+  }
+  if (!consumeAiTaskThrottle(user.id, "recipeDescription")) {
+    return { success: false as const, error: "Too many suggestions requested. Try again in a moment." };
+  }
 
   const result = await runCloudflareTask("recipeDescription", {
-    messages: buildRecipeDescriptionMessages(safeTitle, safeIngredients),
+    messages: buildRecipeDescriptionMessages(source.title, options),
   });
-  const raw = result?.success && typeof result.output === "string"
-    ? result.output.trim()
-    : null;
+  if (!result) {
+    return { success: false as const, error: "Suggestions are unavailable. You can still write a description or leave it blank." };
+  }
 
-  if (!raw) return null;
-
-  const description = cleanDescription(raw);
-  return description.length >= 12 ? description : null;
+  const choice = result.success ? result.output : undefined;
+  if (choice === 0 || (typeof choice === "string" && choice.trim() === "0")) {
+    return { success: false as const, error: "Add more recipe detail before asking for another suggestion." };
+  }
+  // The provider selects text. Only the server's source-derived options can be returned.
+  const description = selectRecipeDescriptionOption(options, choice);
+  if (!description) {
+    return { success: false as const, error: "We couldn’t make a suggestion. Try again or write your own description." };
+  }
+  return { success: true as const, description };
 }

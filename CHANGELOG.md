@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.4] - 2026-11-29
+
+### Fixes
+
+- HC-FB-002: Leave blank recipe descriptions blank. Offer an editable, source-based suggestion inline with the recipe fields that authors can use or discard before saving.
+- Require a separate choice to include an AI description from a photo import or pantry recipe idea.
+
 ## [1.2.3] - 2026-11-29
 
 ### Fixes

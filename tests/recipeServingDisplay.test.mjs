@@ -76,3 +76,16 @@ test("print output omits unknown servings and scales known servings and quantiti
   assert.match(known, /Serves 8/);
   assert.match(known, /4 cups Water/);
 });
+
+test("public recipe renders with no description and shows only saved text when present", () => {
+  const { PublicSharedRecipe } = load(path.join(root, "components/recipe/PublicSharedRecipe.tsx"));
+  const render = description => renderToStaticMarkup(React.createElement(PublicSharedRecipe, {
+    recipe: { ...recipe(null), description }, shareId: "public-share", authenticated: false, metricUnits: null,
+  }));
+  for (const description of [null, ""]) {
+    const html = render(description);
+    assert.match(html, /Family soup<\/h1>/);
+    assert.doesNotMatch(html, /max-w-2xl text-lg leading-8/);
+  }
+  assert.match(render("Author’s saved description"), /Author’s saved description/);
+});

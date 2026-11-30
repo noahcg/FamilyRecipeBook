@@ -90,6 +90,15 @@ export const createRecipeSchema = z.object({
     .min(1, "Add at least one step").max(200, "A recipe can have at most 200 steps"),
 });
 
+// Suggestions can use an incomplete editor draft, but still apply the recipe limits.
+export const recipeDescriptionSourceSchema = createRecipeSchema.pick({
+  title: true,
+  story: true,
+}).extend({
+  ingredients: z.array(ingredientSchema.extend({ item: z.string().max(200) })).max(200),
+  instructions: z.array(instructionSchema.extend({ body: z.string().max(2000) })).max(200),
+});
+
 export const updateRecipeSchema = createRecipeSchema.partial();
 
 // Return field paths, never serialized schema errors or raw type/size messages.

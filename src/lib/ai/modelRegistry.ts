@@ -46,7 +46,7 @@ const cloudflareModelRegistry: Record<CloudflareAiTask, CloudflareTaskConfig> = 
     fallback: "@cf/google/gemma-4-26b-a4b-it",
     maxOutputTokens: 220,
     timeoutMs: 10_000,
-    promptVersion: "recipe-description-v1",
+    promptVersion: "recipe-description-v2",
     overrideEnv: "CLOUDFLARE_RECIPE_DESCRIPTION_MODEL",
     fallbackOverrideEnv: "CLOUDFLARE_RECIPE_DESCRIPTION_FALLBACK_MODEL",
   },
@@ -88,7 +88,7 @@ const externalModelRegistry = {
 
 const taskPromptVersions: Record<AiTask, string> = {
   recipeGeneration: "recipe-generation-v2",
-  recipeDescription: "recipe-description-v1",
+  recipeDescription: "recipe-description-v2",
   recipeImageSearchQuery: "recipe-image-search-v1",
   recipeImageRanking: "recipe-image-ranking-v1",
   recipePhotoImport: "recipe-photo-import-v3",
