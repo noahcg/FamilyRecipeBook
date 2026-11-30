@@ -7,7 +7,7 @@
 - Upgrade Next.js and its ESLint configuration from 16.4.3 to 16.4.6 for the pending release's security patch.
 - HC-FB-001: Allow recipes to save without a known serving count, preserve counts during partial edits, and support explicitly clearing them.
 - Show the shared 200-character recipe title limit with a live counter and clear field errors, including for pasted and non-ASCII titles.
-- Keep title counters alongside validation feedback and align prep, cook, and servings inputs across screen sizes, including when labels or errors wrap.
+- Keep title counters alongside validation feedback and align prep, cook, and servings inputs across screen sizes, including equal label-to-input spacing when labels or errors wrap. Show “Optional” as servings help text below the field.
 - Keep entered work and uploaded photo references after a failed save, support retrying, and explain unknown servings in recipe details and scaling controls.
 
 ## [1.2.2] - 2026-11-29

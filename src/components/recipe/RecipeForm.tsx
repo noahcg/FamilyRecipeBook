@@ -1426,7 +1426,7 @@ export function RecipeForm({
           <div className="@container">
             <p className="text-sm font-semibold text-ink mb-3">Details</p>
             <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 @xs:grid-cols-3">
-              <label htmlFor="recipe-prep-minutes" className="col-start-1 row-start-1 text-sm font-semibold text-ink">Prep (min)</label>
+              <label htmlFor="recipe-prep-minutes" className="col-start-1 row-start-1 self-end text-sm font-semibold text-ink">Prep (min)</label>
               <div className="col-start-1 row-start-2 min-w-0">
                 <Input
                   id="recipe-prep-minutes"
@@ -1437,7 +1437,7 @@ export function RecipeForm({
                   {...register("prep_minutes")}
                 />
               </div>
-              <label htmlFor="recipe-cook-minutes" className="col-start-2 row-start-1 text-sm font-semibold text-ink">Cook (min)</label>
+              <label htmlFor="recipe-cook-minutes" className="col-start-2 row-start-1 self-end text-sm font-semibold text-ink">Cook (min)</label>
               <div className="col-start-2 row-start-2 min-w-0">
                 <Input
                   id="recipe-cook-minutes"
@@ -1448,12 +1448,13 @@ export function RecipeForm({
                   {...register("cook_minutes")}
                 />
               </div>
-              <label htmlFor="recipe-servings" className="col-span-2 col-start-1 row-start-3 mt-1.5 text-sm font-semibold text-ink @xs:col-span-1 @xs:col-start-3 @xs:row-start-1 @xs:mt-0">Servings (optional)</label>
+              <label htmlFor="recipe-servings" className="col-span-2 col-start-1 row-start-3 mt-1.5 self-end text-sm font-semibold text-ink @xs:col-span-1 @xs:col-start-3 @xs:row-start-1 @xs:mt-0">Servings</label>
               <div className="col-span-2 col-start-1 row-start-4 min-w-0 @xs:col-span-1 @xs:col-start-3 @xs:row-start-2">
                 <Input
                   id="recipe-servings"
                   inputMode="numeric"
                   placeholder="Unknown"
+                  hint="Optional"
                   error={errors.servings?.message}
                   {...register("servings")}
                 />
