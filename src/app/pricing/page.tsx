@@ -7,7 +7,7 @@ import { BillingButton } from "@/components/billing/BillingButton";
 const freeFeatures = [
   "Create one cookbook of your own",
   "Save up to 50 recipes",
-  "Share your cookbook with up to 3 people as Family members",
+  "Invite up to 3 Family members to read recipes, react, and add notes or memories",
   "Share individual recipes with family and friends",
   "Keep your favorite recipes close",
   "Get AI-inspired recipe ideas",
@@ -15,7 +15,7 @@ const freeFeatures = [
 
 const plusFeatures = [
   "Create unlimited cookbooks and save unlimited recipes",
-  "Share cookbooks with unlimited people, including Contributors",
+  "Invite unlimited people, including Contributors who can add recipes with a free account",
   "Import recipes from websites, PDFs, Paprika, and more",
   "Paste a recipe and let Home Cooked organize it for you",
   "Plan meals and build your grocery list",
@@ -62,7 +62,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
             <h2 className="mt-2 text-[2rem] font-bold leading-none text-green-deep" style={{ fontFamily: "var(--font-playfair)" }}>
               Get Started
             </h2>
-            <p className="mt-3 text-[0.98rem] text-ink-muted">Everything you need to start making your recipe collection yours.</p>
+            <p className="mt-3 text-[0.98rem] text-ink-muted">Save recipes in your own cookbook and invite family to read them and add notes or memories.</p>
             <div className="mt-5 flex items-baseline gap-2 border-b border-line-soft pb-5">
               <span className="text-[3.1rem] font-bold leading-none text-green-deep" style={{ fontFamily: "var(--font-playfair)" }}>$0</span>
               <span className="text-sm text-ink-muted">forever</span>
@@ -84,7 +84,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
                 </h2>
               </div>
             </div>
-            <p className="mt-3 text-[0.98rem] text-ink-muted">Everything you love about Home Cooked, with more ways to save, share, and plan.</p>
+            <p className="mt-3 text-[0.98rem] text-ink-muted">Invite Contributors to add recipes to the cookbooks you own, and get more ways to save and plan.</p>
             <div className="mt-5 flex items-baseline gap-2 border-b border-line-soft pb-5">
               <span className="text-[3.1rem] font-bold leading-none text-green-deep" style={{ fontFamily: "var(--font-playfair)" }}>$24.99</span>
               <span className="text-sm text-ink-muted">/ year</span>
@@ -97,9 +97,9 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
         </section>
         <section aria-label="How cookbook sharing works" className="mx-auto max-w-[960px] px-4 pb-10 text-sm leading-relaxed text-ink-muted sm:px-8 sm:pb-12 lg:px-0">
           <h2 className="font-bold text-green-deep">A place at the table, even on Free</h2>
-          <p className="mt-2">Share your free cookbook with 3 other people. You are not counted in that limit. Family members can browse recipes, react, and add notes and memories. They cannot add or edit recipes or manage members.</p>
+          <p className="mt-2">On Free, you add the recipes to your cookbook. Invite up to 3 other people as Family members so they can read recipes, react, and add notes or memories.</p>
           <p className="mt-2">The cookbook owner’s plan sets the sharing limits. Guests only need a free account, and joining someone else’s cookbook does not use their allowance to create one of their own. Members and pending email invitations count toward the limit; group links do not reserve spots. Canceling an email invitation, letting it expire, or removing a member frees a spot.</p>
-          <p className="mt-2">With Plus, invite as many people as you like and choose Contributor access for anyone who will add recipes and edit their own.</p>
+          <p className="mt-2">When the cookbook owner has Plus, they can invite as many people as they like. Choose Contributor for people who will add recipes and edit their own, or Family for people who will read and add notes or memories. Contributors can use a free account.</p>
         </section>
       </main>
 

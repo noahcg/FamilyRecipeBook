@@ -9,7 +9,8 @@ const SAMPLE_TOKEN = "preview-token";
 const SAMPLE_NEXT = `/invite/${SAMPLE_TOKEN}`;
 const SAMPLE_INVITATION = {
   email: "family@example.com",
-  role: "contributor",
+  role: "contributor" as const,
+  ownerHasPlus: true,
   cookbook_title: "Noah's Kitchen",
 };
 
@@ -47,6 +48,10 @@ export default async function InvitePreviewVariantPage({ params }: Props) {
       );
     case "signed-out":
       return <SignedOutCta invitation={SAMPLE_INVITATION} token={SAMPLE_TOKEN} />;
+    case "family":
+      return <SignedOutCta invitation={{ ...SAMPLE_INVITATION, role: "family", ownerHasPlus: null }} token={SAMPLE_TOKEN} />;
+    case "contributor-free":
+      return <SignedOutCta invitation={{ ...SAMPLE_INVITATION, ownerHasPlus: false }} token={SAMPLE_TOKEN} />;
     default:
       notFound();
   }

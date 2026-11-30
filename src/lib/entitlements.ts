@@ -105,9 +105,22 @@ export async function assertCanCreateCookbook(userId: string) {
   if ((count ?? 0) >= entitlements.maxCookbooks) throw new EntitlementError("COOKBOOK_LIMIT_REACHED", "Free accounts include one cookbook. Upgrade to Plus for unlimited cookbooks.");
 }
 
+function loadCookbookOwnerBilling(admin: ReturnType<typeof createServiceClient>, ownerId: string) {
+  return admin.from("billing_accounts")
+    .select("status,plan,grandfathered_plus,stripe_subscription_id,refunded_subscription_id,cancel_at_period_end,current_period_end")
+    .eq("user_id", ownerId).maybeSingle();
+}
+
+// Call only after validating the invitation token. Keep billing details on the server.
+export async function getInvitationOwnerHasPlus(ownerId: string): Promise<boolean | null> {
+  const { data, error } = await loadCookbookOwnerBilling(createServiceClient(), ownerId);
+  return error ? null : tierForBillingRecord(data) !== "free";
+}
+
 export type BookRecipeAccess = {
   allowed: boolean;
   canContribute: boolean;
+  hasRecipeRole: boolean;
   ownerHasPlus: boolean;
   isOwner: boolean;
   isEligibleFreeBook: boolean;
@@ -122,29 +135,32 @@ export async function getBookRecipeAccess(bookId: string, userId: string): Promi
     admin.from("book_members").select("role").eq("book_id", bookId).eq("user_id", userId).maybeSingle(),
   ]);
   if (!book || !membership) {
-    return { allowed: false, canContribute: false, ownerHasPlus: false, isOwner: false, isEligibleFreeBook: false, used: 0, limit: null };
+    return { allowed: false, canContribute: false, hasRecipeRole: false, ownerHasPlus: false, isOwner: false, isEligibleFreeBook: false, used: 0, limit: null };
   }
 
   const [{ data: billing }, { data: oldestBook }, { count }] = await Promise.all([
-    admin.from("billing_accounts").select("status,plan,grandfathered_plus,stripe_subscription_id,refunded_subscription_id,cancel_at_period_end,current_period_end").eq("user_id", book.owner_id).maybeSingle(),
+    loadCookbookOwnerBilling(admin, book.owner_id),
     admin.from("recipe_books").select("id").eq("owner_id", book.owner_id).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(1).maybeSingle(),
     admin.from("recipes").select("id", { count: "exact", head: true }).eq("book_id", bookId),
   ]);
   const ownerHasPlus = tierForBillingRecord(billing) !== "free";
   const isOwner = book.owner_id === userId;
-  const hasRole = membership.role === "keeper" || membership.role === "contributor";
+  const hasRecipeRole = membership.role === "keeper" || membership.role === "contributor";
   const isEligibleFreeBook = oldestBook?.id === bookId;
   const used = count ?? 0;
   const limit = ownerHasPlus ? null : 50;
-  const canContribute = hasRole && (ownerHasPlus || (isOwner && isEligibleFreeBook));
+  const canContribute = hasRecipeRole && (ownerHasPlus || (isOwner && isEligibleFreeBook));
   const allowed = canContribute && (limit === null || used < limit);
 
-  return { allowed, canContribute, ownerHasPlus, isOwner, isEligibleFreeBook, used, limit };
+  return { allowed, canContribute, hasRecipeRole, ownerHasPlus, isOwner, isEligibleFreeBook, used, limit };
 }
 
 export async function assertCanCreateRecipe(userId: string, bookId: string) {
   const access = await getBookRecipeAccess(bookId, userId);
   if (access.allowed) return;
+  if (!access.hasRecipeRole) {
+    throw new EntitlementError("FEATURE_REQUIRES_PLUS", "You don't have permission to add recipes to this cookbook.");
+  }
   if (!access.ownerHasPlus && !access.isOwner) {
     throw new EntitlementError("FEATURE_REQUIRES_PLUS", "The cookbook owner needs Plus before Contributors can add recipes.");
   }

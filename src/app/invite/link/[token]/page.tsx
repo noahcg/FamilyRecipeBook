@@ -8,6 +8,7 @@ import { JoinShareableInvitationButton } from "@/components/members/JoinShareabl
 import { Button } from "@/components/ui";
 import { signOut } from "@/lib/actions/auth";
 import { lookupShareableInvitation } from "@/lib/actions/shareableInvitations";
+import { invitationAccessDescription } from "@/lib/collaborationCopy";
 import { getUser } from "@/lib/auth";
 import { getInvitationShareCard } from "@/lib/shareCard";
 import { InviteUnavailable } from "../../[token]/states";
@@ -38,7 +39,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 export default async function ShareableInvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const nextPath = `/invite/link/${token}`;
-  const [invitation, user] = await Promise.all([getInvitation(token), getUser()]);
+  const [invitation, user] = await Promise.all([getInvitation(token, true), getUser()]);
   if (!invitation) {
     return <InviteUnavailable nextPath={nextPath} message="This invitation link has expired or is no longer available. Ask the cookbook keeper for a new link." />;
   }
@@ -50,22 +51,26 @@ export default async function ShareableInvitePage({ params }: { params: Promise<
     <EntryShell
       eyebrow="You have been invited"
       title="Pull up a chair."
-      description={`Join ${invitation.cookbookTitle} as a ${roleLabel}.`}
+      description={`You’re invited to ${invitation.cookbookTitle} as a ${roleLabel}.`}
       maxWidth="md"
       sideImageSrc="/images/entry/add-family.jpg"
       sideImageAlt="Family-style dinner table"
       sideTitle="The recipes are waiting for one more cook."
       sideDescription="Join the people who share this cookbook."
-      sideNote="Recipes are better when everyone can add their part."
+      sideNote="Keep the memories that go with the recipes."
     >
       <div className="text-center">
         <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-green-soft text-green-deep">
           <ChefHat size={26} />
         </div>
         <p className="mb-2 text-sm font-bold text-green-deep">{invitation.cookbookTitle}</p>
+        <p className="mb-3 text-sm leading-relaxed text-ink-muted">
+          {invitationAccessDescription(invitation.role, invitation.ownerHasPlus)}
+        </p>
+        <p className="mb-5 text-sm text-ink-muted">Already a member? Your current access stays the same.</p>
         {user ? (
           <>
-            <p className="mb-5 text-sm text-ink-muted">Signed in as <strong>{user.email}</strong>. Confirm below to join this cookbook.</p>
+            <p className="mb-5 text-sm text-ink-muted">Signed in as <strong>{user.email}</strong>. Use the button below to continue.</p>
             <JoinShareableInvitationButton token={token} />
             <form action={signOut} className="mt-4">
               <input type="hidden" name="redirect_to" value={nextPath} />
@@ -74,7 +79,7 @@ export default async function ShareableInvitePage({ params }: { params: Promise<
           </>
         ) : (
           <>
-            <p className="mb-5 text-sm text-ink-muted">Sign in or create an account, then confirm that you want to join.</p>
+            <p className="mb-5 text-sm text-ink-muted">Sign in or create an account to continue.</p>
             <Link href={`/sign-in?next=${encodeURIComponent(nextPath)}`} className="block">
               <Button variant="primary" fullWidth>Continue to sign in</Button>
             </Link>

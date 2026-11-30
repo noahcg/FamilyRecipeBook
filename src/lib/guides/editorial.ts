@@ -51,8 +51,8 @@ export const guides: EditorialGuide[] = [
         paragraphs: ["The person who creates a cookbook is its Keeper. Free includes invitations for up to 3 people as Family members. With Plus, choose Contributor or Family based on how they'd like to take part."],
         bullets: [
           "Keeper: looks after the whole book. Keepers manage cookbook settings, invite and remove members, and add, edit, or delete any recipe. They can also react and add notes and memories.",
-          "Contributor: helps the collection grow. Contributors can view the book, add recipes, and edit or delete recipes they added. They can react and add notes and memories, but can't edit someone else's recipe or manage members and book settings.",
-          "Family: enjoys the collection and its stories. Family members can view recipes, react, and add notes and memories. They can't add or edit recipes or manage the cookbook.",
+          "Contributor: helps the collection grow. Contributors can read recipes, react, and add notes or memories. While the cookbook owner has Plus, Contributors can add recipes and edit or delete their own with a free account.",
+          "Family: enjoys the collection and its stories. Family members can read recipes, react, and add notes or memories. They can't add or edit recipes or manage the cookbook.",
         ],
       },
       {
@@ -97,7 +97,7 @@ export const guides: EditorialGuide[] = [
         ],
       },
     ],
-    callout: "Share with up to 3 Family members on Free so they can cook, react, and add notes and memories. Choose Plus to invite more people or Contributors who will add recipes.",
+    callout: "Share with up to 3 Family members on Free so they can read recipes, react, and add notes or memories. With Plus, the cookbook owner can invite more people or invite Contributors who can add recipes with a free account.",
     quote: "Everyone can bring something to the table, even when they aren't bringing a new recipe.",
   }),
   guide({

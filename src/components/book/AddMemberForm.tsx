@@ -9,6 +9,7 @@ import { clsx } from "clsx";
 import { CheckCircle2, BookOpen, Users } from "lucide-react";
 import { Button, Input } from "@/components/ui";
 import { inviteMemberSchema, type InviteMemberInput } from "@/lib/validators/member";
+import { invitationAccessDescription } from "@/lib/collaborationCopy";
 import { inviteMember } from "@/lib/actions/members";
 
 interface AddMemberFormProps {
@@ -24,13 +25,11 @@ const ROLE_OPTIONS = [
   {
     id: "contributor" as const,
     label: "Contributor",
-    description: "Can add recipes, edit their own, and add notes and memories.",
     icon: BookOpen,
   },
   {
     id: "family" as const,
     label: "Family",
-    description: "Can view, react, and add notes and memories.",
     icon: Users,
   },
 ];
@@ -111,7 +110,7 @@ export function AddMemberForm({
         <div className="rounded-lg border border-line-soft bg-card-muted p-4 text-sm text-ink-muted">
           {!sharingAllowance.canShare && <p className="mb-2 font-semibold">Free sharing is available on your oldest cookbook. Existing members keep access to your other cookbooks. Upgrade to Plus to invite more people to those books.</p>}
           <p className="font-semibold text-green-deep">{sharingAllowance.used} of 3 sharing spots used</p>
-          <p className="mt-1">Free includes up to 3 other people with Family access. They can view recipes, react, and add notes and memories.</p>
+          <p className="mt-1">Free invitations give people Family access. The cookbook owner needs Plus to invite Contributors who can add recipes.</p>
           <p className="mt-1">Pending invitations reserve a spot. Cancel an invitation or remove a member to free one.</p>
           {sharingAllowance.remaining === 0 && <p className="mt-2 font-semibold">All sharing spots are in use.</p>}
           <Link href="/pricing" className="mt-2 inline-flex min-h-11 items-center font-semibold text-green-deep underline underline-offset-4">Get Plus to invite more people or Contributors</Link>
@@ -144,7 +143,7 @@ export function AddMemberForm({
           Help choosing a role (opens in a new tab)
         </Link>
         <div className="space-y-2">
-          {ROLE_OPTIONS.filter((option) => !sharingAllowance?.isFree || option.id === "family").map(({ id, label, description, icon: Icon }) => (
+          {ROLE_OPTIONS.filter((option) => !sharingAllowance?.isFree || option.id === "family").map(({ id, label, icon: Icon }) => (
             <label
               key={id}
               className={clsx(
@@ -170,7 +169,7 @@ export function AddMemberForm({
               </div>
               <div>
                 <p className="font-semibold text-ink text-sm">{label}</p>
-                <p className="text-xs text-ink-muted mt-0.5">{description}</p>
+                <p className="mt-0.5 text-sm text-ink-muted">{invitationAccessDescription(id, sharingAllowance ? !sharingAllowance.isFree : null)}</p>
               </div>
               {selectedRole === id && (
                 <CheckCircle2

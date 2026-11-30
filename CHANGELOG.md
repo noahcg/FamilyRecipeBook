@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.5] - 2026-11-30
+
+### Updates
+
+- HC-FB-003: Explain Free and Plus cookbook collaboration before signup, in pricing, and when sending or opening invitations. Family members can read recipes and add notes or memories. Invited Contributors can add recipes when the cookbook owner has Plus.
+- Improve homepage text contrast over the cookbook photo between the mobile and desktop layouts (640–1023px).
+
 ## [1.2.4] - 2026-11-29
 
 ### Fixes

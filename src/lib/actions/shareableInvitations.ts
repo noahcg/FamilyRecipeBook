@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAppBaseUrl } from "@/lib/appUrl";
+import { getInvitationOwnerHasPlus } from "@/lib/entitlements";
 import { getUser } from "@/lib/auth";
 import { canManageMembers } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
@@ -25,6 +26,7 @@ export interface PendingShareableInvitation {
 export interface ShareableInvitationPreview {
   bookId: string;
   cookbookTitle: string;
+  ownerHasPlus: boolean | null;
   role: "family" | "contributor";
 }
 
@@ -96,18 +98,25 @@ export async function cancelShareableInvitation(bookId: string, id: string): Pro
   return { success: true, data: undefined };
 }
 
-export async function lookupShareableInvitation(token: string): Promise<ShareableInvitationPreview | null> {
+export async function lookupShareableInvitation(token: string, includeAccess = false): Promise<ShareableInvitationPreview | null> {
   if (!tokenSchema.safeParse(token).success) return null;
   // A bearer token is the access credential. Only return the limited preview,
   // and keep the RLS-bypassing client exclusively on the server.
   const supabase = createServiceClient();
   const { data, error } = await supabase.from("book_invitation_links")
-    .select("book_id,role,expires_at,accepted_at,cancelled_at,recipe_books(title,sharing_enabled)")
+    .select("book_id,role,expires_at,accepted_at,cancelled_at,recipe_books(title,sharing_enabled,owner_id)")
     .eq("token", token).maybeSingle();
   if (error || !data || data.accepted_at || data.cancelled_at || new Date(data.expires_at) <= new Date()) return null;
-  const book = data.recipe_books as unknown as { title: string; sharing_enabled: boolean } | null;
+  const book = data.recipe_books as unknown as { title: string; sharing_enabled: boolean; owner_id: string } | null;
   if (!book?.sharing_enabled) return null;
-  return { bookId: data.book_id, cookbookTitle: book.title, role: data.role as "family" | "contributor" };
+  return {
+    bookId: data.book_id,
+    cookbookTitle: book.title,
+    role: data.role as "family" | "contributor",
+    ownerHasPlus: includeAccess && data.role === "contributor"
+      ? await getInvitationOwnerHasPlus(book.owner_id)
+      : null,
+  };
 }
 
 export async function acceptShareableInvitation(token: string): Promise<ActionResult<{ bookId: string }>> {

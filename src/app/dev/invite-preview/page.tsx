@@ -24,8 +24,18 @@ const VARIANTS = [
   },
   {
     slug: "signed-out",
-    label: "Signed-out CTA",
-    description: "Valid invite, user not signed in.",
+    label: "Contributor invitation",
+    description: "A signed-out guest opens a Contributor invitation to a Plus cookbook.",
+  },
+  {
+    slug: "family",
+    label: "Family invitation",
+    description: "A signed-out guest opens a Family invitation.",
+  },
+  {
+    slug: "contributor-free",
+    label: "Contributor invitation after a downgrade",
+    description: "The cookbook owner was on Plus when the invitation was sent.",
   },
 ] as const;
 

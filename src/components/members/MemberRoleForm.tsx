@@ -40,7 +40,7 @@ export function MemberRoleForm({ bookId, userId, currentRole, isFree }: MemberRo
     <div className="mb-4 rounded-lg border border-line-soft bg-card/70 p-4">
       <p className="text-sm font-bold text-green-deep">Member access</p>
       <p className="mt-1 text-sm leading-relaxed text-ink-muted">
-        Family can view and respond to recipes. Contributors can also add recipes and edit their own.
+        Family can read recipes, react, and add notes or memories. Contributors can also add recipes and edit their own while the cookbook owner has Plus.
       </p>
       <div className="mt-3 max-w-sm">
         <Select
@@ -57,7 +57,7 @@ export function MemberRoleForm({ bookId, userId, currentRole, isFree }: MemberRo
           <option value="contributor" disabled={isFree && currentRole !== "contributor"}>Contributor</option>
         </Select>
       </div>
-      {isFree && <p className="mt-2 text-xs text-ink-muted">Plus is required to grant Contributor access.</p>}
+      {isFree && <p className="mt-2 text-xs text-ink-muted">The cookbook owner needs Plus to grant Contributor access.</p>}
       <Button type="button" variant="primary" size="sm" className="mt-3" onClick={handleSave} disabled={saving || role === savedRole} loading={saving}>
         Save role
       </Button>

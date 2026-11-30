@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { invitationAccessDescription } from "@/lib/collaborationCopy";
+import type { InvitationLookup } from "@/lib/actions/members";
 import { AlertCircle, ChefHat, MailWarning } from "lucide-react";
 import { Button } from "@/components/ui";
 import { EntryShell } from "@/components/layout/EntryShell";
@@ -26,7 +28,7 @@ export function InviteUnavailable({
       sideImageAlt="Family-style dinner table"
       sideTitle="The recipes keep cooking, with or without this invite."
       sideDescription="If you think this is wrong, ask the cookbook keeper to send a fresh invitation."
-      sideNote="Recipes are better when everyone can add their part."
+      sideNote="Keep the memories that go with the recipes."
     >
       <div className="text-center">
         <div
@@ -102,7 +104,7 @@ export function SignedOutCta({
   invitation,
   token,
 }: {
-  invitation: { email: string; role: string; cookbook_title: string };
+  invitation: Pick<InvitationLookup, "email" | "role" | "cookbook_title" | "ownerHasPlus">;
   token: string;
 }) {
   const nextParam = encodeURIComponent(`/invite/${token}`);
@@ -112,7 +114,7 @@ export function SignedOutCta({
     <EntryShell
       eyebrow="You have been invited"
       title="Pull up a chair."
-      description={`Join ${invitation.cookbook_title} as a ${roleLabel}. We'll email a code to ${invitation.email} to get you in.`}
+      description={`You’re invited to ${invitation.cookbook_title} as a ${roleLabel}.`}
       maxWidth="md"
       sideImageSrc="/images/entry/add-family.jpg"
       sideImageAlt="Family-style dinner table"
@@ -130,8 +132,11 @@ export function SignedOutCta({
         <p className="mb-2 text-center text-sm font-bold text-green-deep">
           {invitation.cookbook_title}
         </p>
+        <p className="mb-3 text-center text-sm leading-relaxed text-ink-muted">
+          {invitationAccessDescription(invitation.role, invitation.ownerHasPlus)}
+        </p>
         <p className="mb-6 text-center text-sm leading-relaxed text-ink-muted">
-          Sent to <strong>{invitation.email}</strong>
+          We&rsquo;ll email a sign-in code to <strong>{invitation.email}</strong>.
         </p>
 
         <Link href={`/sign-in?next=${nextParam}&email=${emailParam}`} className="block">
@@ -141,8 +146,9 @@ export function SignedOutCta({
         </Link>
 
         <p className="mt-5 text-center text-xs text-ink-soft">
-          No account needed first. We will add you to the cookbook
-          automatically once you sign in.
+          {invitation.ownerHasPlus === false
+            ? "Already a member? Sign in to open the cookbook."
+            : "We will add you to the cookbook automatically once you sign in."}
         </p>
       </div>
     </EntryShell>

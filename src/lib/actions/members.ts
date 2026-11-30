@@ -16,7 +16,7 @@ import {
   type UpdateMemberRoleInput,
 } from "@/lib/validators/member";
 import type { ActionResult, BookInvitation, MemberWithProfile } from "@/lib/types";
-import { getBookSharingAllowance } from "@/lib/entitlements";
+import { getBookSharingAllowance, getInvitationOwnerHasPlus } from "@/lib/entitlements";
 
 export type PendingBookInvitation = Pick<
   BookInvitation,
@@ -30,6 +30,7 @@ export interface InvitationLookup {
   expires_at: string;
   accepted_at: string | null;
   cookbook_title: string;
+  ownerHasPlus: boolean | null;
 }
 
 export async function lookupInvitation(
@@ -40,12 +41,12 @@ export async function lookupInvitation(
   const { data } = await admin
     .from("book_invitations")
     .select(
-      "book_id, email, role, expires_at, accepted_at, recipe_books(title)"
+      "book_id, email, role, expires_at, accepted_at, recipe_books(title, owner_id)"
     )
     .eq("token", token)
     .single();
   if (!data) return null;
-  const cookbook = (data.recipe_books ?? null) as { title?: string } | null;
+  const cookbook = (data.recipe_books ?? null) as { title?: string; owner_id?: string } | null;
   return {
     book_id: data.book_id,
     email: data.email,
@@ -53,6 +54,9 @@ export async function lookupInvitation(
     expires_at: data.expires_at,
     accepted_at: data.accepted_at,
     cookbook_title: cookbook?.title ?? "this cookbook",
+    ownerHasPlus: data.role === "contributor" && cookbook?.owner_id && !data.accepted_at && new Date(data.expires_at) > new Date()
+      ? await getInvitationOwnerHasPlus(cookbook.owner_id)
+      : null,
   };
 }
 
