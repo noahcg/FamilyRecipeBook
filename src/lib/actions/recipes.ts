@@ -18,6 +18,7 @@ import {
   createRecipeSchema,
   updateRecipeSchema,
   recipeNoteSchema,
+  recipeValidationFailure,
   type CreateRecipeInput,
   type UpdateRecipeInput,
 } from "@/lib/validators/recipe";
@@ -64,7 +65,7 @@ export async function createRecipe(
   }
   const parsed = createRecipeSchema.safeParse(input);
   if (!parsed.success) {
-    return { success: false, error: parsed.error.issues[0].message };
+    return recipeValidationFailure(parsed.error);
   }
 
   if (parsed.data.import_method || parsed.data.import_source || parsed.data.source_url) {
@@ -145,7 +146,7 @@ export async function updateRecipe(
   const user = await requireUser();
   const parsed = updateRecipeSchema.safeParse(input);
   if (!parsed.success) {
-    return { success: false, error: parsed.error.issues[0].message };
+    return recipeValidationFailure(parsed.error);
   }
 
   const supabase = await createClient();
@@ -545,7 +546,7 @@ export async function moveRecipeToBook(
     .eq("id", recipeId)
     .eq("book_id", sourceBookId)
     .select("id").maybeSingle();
-  if (error || !moved) return { success: false, error: error?.message ?? "Recipe could not be moved. Your access may have changed." };
+  if (error || !moved) return { success: false, error: "Recipe could not be moved. Your access may have changed. Please try again." };
 
   // Source collection links are removed atomically by the database trigger.
 

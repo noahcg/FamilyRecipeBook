@@ -611,7 +611,7 @@ export function RecipeDetail({
           <dl className="grid self-start grid-cols-2 gap-x-6 gap-y-3 border-line-soft text-sm lg:border-l lg:pl-8">
             <div>
               <dt className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">Servings</dt>
-              <dd className="mt-1 font-bold text-green-deep">{displayedServings ?? "Family"}</dd>
+              <dd className="mt-1 font-bold text-green-deep">{displayedServings ?? "Not specified"}</dd>
             </div>
             <div>
               <dt className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">Cook</dt>
@@ -631,7 +631,7 @@ export function RecipeDetail({
                     onChange={setServingScale}
                   />
                 ) : (
-                  <span className="mt-1 block font-bold text-green-deep">1x</span>
+                  <span className="mt-1 block text-ink-soft">Servings needed to scale</span>
                 )}
               </dd>
             </div>

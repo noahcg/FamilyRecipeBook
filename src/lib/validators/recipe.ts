@@ -1,31 +1,58 @@
 import { z } from "zod";
 
+export const RECIPE_TITLE_MAX_LENGTH = 200;
+export const RECIPE_TITLE_REQUIRED_MESSAGE = "Enter a recipe title.";
+export const RECIPE_TITLE_LENGTH_MESSAGE = "Keep the title to 200 characters or fewer.";
+export const RECIPE_SERVINGS_MESSAGE = "Enter a serving count of 1 or more, or leave it blank.";
+
+// Match Zod's string limits, including non-BMP characters such as emoji.
+export function recipeTitleLength(title: string) {
+  return Array.from(title.trim()).length;
+}
+
+// Normalize only numeric form text. Other API values (booleans, arrays, etc.)
+// must still fail validation. Undefined stays omitted for partial updates;
+// an explicit blank or null clears a previously known count.
+const servingsSchema = z.preprocess((value) => {
+  if (typeof value !== "string") return value;
+  const text = value.trim();
+  if (!text) return null;
+  return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text) ? Number(text) : value;
+}, z.number({ error: RECIPE_SERVINGS_MESSAGE })
+  .int("Enter a whole serving count, or leave it blank.")
+  .min(1, RECIPE_SERVINGS_MESSAGE)
+  .max(100, "Enter 100 servings or fewer, or leave it blank.")
+  .nullable()
+  .optional());
+
 export const recipeNoteSchema = z.string().trim().min(1, "Note cannot be empty.").max(2000, "Note is too long.");
 
 const ingredientSchema = z.object({
-  quantity: z.string().max(20).optional(),
-  unit: z.string().max(30).optional(),
-  item: z.string().min(1, "Ingredient name is required").max(200),
-  note: z.string().max(200).optional(),
+  quantity: z.string().max(20, "Keep the quantity to 20 characters or fewer.").optional(),
+  unit: z.string().max(30, "Keep the unit to 30 characters or fewer.").optional(),
+  item: z.string({ error: "Enter an ingredient name." }).min(1, "Ingredient name is required").max(200, "Keep the ingredient name to 200 characters or fewer."),
+  note: z.string().max(200, "Keep the ingredient note to 200 characters or fewer.").optional(),
   // Optional sub-group label (e.g. "For the sauce"). Whitespace-only is
   // normalized to null so ungrouped ingredients stay ungrouped.
   group_label: z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? null : value),
-    z.string().max(100).nullish()
+    z.string().max(100, "Keep the heading to 100 characters or fewer.").nullish()
   ),
 });
 
 const instructionSchema = z.object({
   group_label: z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? null : value),
-    z.string().max(100).nullish()
+    z.string().max(100, "Keep the heading to 100 characters or fewer.").nullish()
   ),
-  body: z.string().min(1, "Step cannot be empty").max(2000),
+  body: z.string({ error: "Enter an instruction." }).min(1, "Step cannot be empty").max(2000, "Keep each step to 2000 characters or fewer."),
 });
 
 export const createRecipeSchema = z.object({
-  title: z.string().min(1, "Recipe needs a title").max(200),
-  description: z.string().max(500).optional(),
+  // Zod and the form counter both count trimmed Unicode code points.
+  title: z.string({ error: RECIPE_TITLE_REQUIRED_MESSAGE }).trim()
+    .min(1, RECIPE_TITLE_REQUIRED_MESSAGE).max(RECIPE_TITLE_MAX_LENGTH, RECIPE_TITLE_LENGTH_MESSAGE),
+  description: z.string().max(500, "Keep the description to 500 characters or fewer.").optional(),
   photo_url: z.preprocess(
     (value) => value === "" ? null : value,
     z.string().url("Enter a valid image URL").nullable().optional()
@@ -40,13 +67,15 @@ export const createRecipeSchema = z.object({
     (value) => value === "" ? null : value,
     z.string().url("Enter a valid photo source URL").nullable().optional()
   ),
-  source_name: z.string().max(100).optional(),
-  story: z.string().max(2000).optional(),
-  prep_minutes: z.coerce.number().int().min(0).max(10080).optional(),
-  cook_minutes: z.coerce.number().int().min(0).max(10080).optional(),
-  servings: z.coerce.number().int().min(1).max(100).optional(),
-  category: z.string().max(50).optional(),
-  tags: z.array(z.string().max(30)).max(10).optional(),
+  source_name: z.string().max(100, "Keep the source name to 100 characters or fewer.").optional(),
+  story: z.string().max(2000, "Keep the story to 2000 characters or fewer.").optional(),
+  prep_minutes: z.coerce.number({ error: "Enter a valid prep time in minutes." })
+    .int("Enter a whole prep time in minutes.").min(0, "Prep time cannot be negative.").max(10080, "Prep time must be 10080 minutes or fewer.").optional(),
+  cook_minutes: z.coerce.number({ error: "Enter a valid cook time in minutes." })
+    .int("Enter a whole cook time in minutes.").min(0, "Cook time cannot be negative.").max(10080, "Cook time must be 10080 minutes or fewer.").optional(),
+  servings: servingsSchema,
+  category: z.string().max(50, "Keep the category to 50 characters or fewer.").optional(),
+  tags: z.array(z.string().max(30, "Keep each tag to 30 characters or fewer.")).max(10, "Use 10 tags or fewer.").optional(),
   import_method: z.enum(["image_upload", "file_import"]).nullable().optional(),
   source_url: z.preprocess(
     (value) => value === "" ? null : value,
@@ -62,6 +91,23 @@ export const createRecipeSchema = z.object({
 });
 
 export const updateRecipeSchema = createRecipeSchema.partial();
+
+// Return field paths, never serialized schema errors or raw type/size messages.
+export function recipeValidationFailure(error: z.ZodError) {
+  const fieldErrors: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const path = issue.path.join(".");
+    if (!path || fieldErrors[path]) continue;
+    fieldErrors[path] = issue.path[0] === "title" || issue.path[0] === "servings"
+      ? issue.message
+      : "Check this field and try saving again.";
+  }
+  return {
+    success: false as const,
+    error: "Check the highlighted fields and try saving again.",
+    fieldErrors,
+  };
+}
 
 export type CreateRecipeInput = z.infer<typeof createRecipeSchema>;
 export type UpdateRecipeInput = z.infer<typeof updateRecipeSchema>;

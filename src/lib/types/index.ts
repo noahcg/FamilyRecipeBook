@@ -6,7 +6,7 @@ export type * from "./database";
 
 export type ActionResult<T = void> =
   | { success: true; data: T }
-  | { success: false; error: string };
+  | { success: false; error: string; fieldErrors?: Record<string, string> };
 
 /* ─── Cookbook shelf preview ─────────────────────────────────── */
 
