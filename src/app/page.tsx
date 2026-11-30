@@ -42,7 +42,7 @@ function FeatureCopy({
 export default function LandingPage() {
   return (
     <div className="relative app-paper-bg paper-texture min-h-screen overflow-hidden text-ink">
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[520px] sm:h-[640px] xl:h-[820px]">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[420px] sm:h-[640px] xl:h-[820px]">
         <div className="relative mx-auto h-full w-full max-w-[1900px]">
           <div
             className="absolute right-0 h-full w-full overflow-hidden xl:w-[58%] xl:min-w-[660px]"
@@ -71,7 +71,7 @@ export default function LandingPage() {
             />
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(247,243,233,0.08)_0%,rgba(247,243,233,0.38)_24%,rgba(247,243,233,0.82)_48%,var(--color-cream)_76%)] sm:bg-[linear-gradient(to_bottom,rgba(247,243,233,0)_0%,rgba(247,243,233,0.16)_58%,var(--color-cream)_100%)] xl:hidden"
+              className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent,color-mix(in_srgb,var(--color-cream)_80%,transparent)_38%,var(--color-cream)_72%)] sm:bg-[linear-gradient(to_bottom,rgba(247,243,233,0)_0%,rgba(247,243,233,0.16)_58%,var(--color-cream)_100%)] xl:hidden"
             />
             <div
               aria-hidden="true"
@@ -85,7 +85,7 @@ export default function LandingPage() {
 
       <main>
         <section className="relative pb-8 pt-8 sm:min-h-[520px] sm:pb-4 xl:min-h-[560px] xl:pb-6 xl:pt-8">
-          <div className="relative z-10 mx-auto w-full max-w-[1360px] px-4 sm:px-8 lg:px-12">
+          <div className="relative z-10 mx-auto w-full max-w-[1360px] px-6 sm:px-8 lg:px-12">
             <div className="max-w-4xl">
               <h1
                 className="text-[clamp(1.375rem,7vw,2.125rem)] font-bold leading-tight tracking-normal text-green-deep sm:text-[clamp(2.75rem,7.25vw,3.75rem)] sm:leading-[1.06]"
@@ -93,33 +93,28 @@ export default function LandingPage() {
               >
                 <span className="whitespace-nowrap">Your recipes.</span>{" "}
                 <span className="whitespace-nowrap">Your stories.</span>{" "}
-                <span className="block whitespace-nowrap text-[clamp(2.5rem,11vw,3.375rem)] font-semibold italic text-accent-terracotta max-sm:mt-1 max-sm:leading-none sm:text-[clamp(3.25rem,8.5vw,4.625rem)] sm:max-lg:text-accent-terracotta-dark">
+                <span className="block text-[clamp(2.25rem,11vw,3.375rem)] font-semibold italic text-accent-terracotta max-sm:mt-1 max-sm:leading-none sm:whitespace-nowrap sm:text-[clamp(3.25rem,8.5vw,4.625rem)]">
                   Your cookbook.
                 </span>
               </h1>
 
-              <p className="mt-5 max-w-xl text-pretty text-base leading-normal text-ink-muted sm:text-balance sm:text-lg sm:leading-relaxed sm:max-lg:text-ink">
+              <p className="mt-6 max-w-[34ch] text-pretty text-base leading-relaxed text-ink sm:mt-5 sm:max-w-xl sm:text-balance sm:text-lg lg:text-ink-muted">
                 Create beautiful digital recipe books, organize family favorites into chapters, and share the meals and memories that matter.
               </p>
 
-              <dl className="mt-5 grid max-w-xl gap-1.5 text-[0.8125rem] leading-[1.4] text-ink-muted sm:mt-8 sm:grid-cols-2 sm:gap-6 sm:border-t sm:border-line sm:pt-4 sm:text-sm sm:leading-normal">
-                <div className="flex gap-2 sm:block">
-                  <dt className="w-8 shrink-0 font-extrabold text-green-deep sm:w-9">Free</dt>
-                  <dd className="sm:mt-1 sm:text-pretty sm:text-ink">
-                    <span className="sm:hidden">You add recipes. Family can read and leave notes.</span>
-                    <span className="hidden sm:inline">You add recipes. Invited family can read them and add notes or memories.</span>
+              <dl className="mt-8 hidden max-w-xl grid-cols-2 gap-6 border-t border-line pt-4 text-sm leading-normal text-ink-muted sm:grid">
+                <div>
+                  <dt className="w-9 font-extrabold text-green-deep">Free</dt>
+                  <dd className="mt-1 text-pretty text-ink">
+                    You add recipes. Invited family can read them and add notes or memories.
                   </dd>
                 </div>
-                <div className="flex gap-2 sm:block sm:border-l sm:border-line sm:pl-6">
-                  <dt className="w-8 shrink-0 font-extrabold text-green-deep sm:w-9">
-                    <Link href="/pricing" aria-label="Plus pricing" className="underline underline-offset-4 sm:hidden">Plus</Link>
-                    <span className="hidden sm:inline">Plus</span>
-                  </dt>
-                  <dd className="sm:mt-1 sm:text-pretty sm:text-ink">
-                    <span className="sm:hidden">Contributors can add recipes with a free account.</span>
-                    <span className="hidden sm:inline">Invite Contributors to add recipes. They can use a free account.</span>
+                <div className="border-l border-line pl-6">
+                  <dt className="w-9 font-extrabold text-green-deep">Plus</dt>
+                  <dd className="mt-1 text-pretty text-ink">
+                    Invite Contributors to add recipes. They can use a free account.
                   </dd>
-                  <dd className="mt-1.5 hidden sm:block">
+                  <dd className="mt-1.5">
                     <Link href="/pricing" aria-label="Plus pricing, $24.99/year" className="text-green-deep underline underline-offset-4 hover:text-green-forest-dark">
                       $24.99/year
                     </Link>
@@ -129,16 +124,27 @@ export default function LandingPage() {
 
               <Link
                 href="/sign-in"
-                className="mt-6 inline-flex min-h-13 w-full items-center justify-center gap-3 rounded-full bg-green-forest-dark px-6 text-base font-extrabold text-ink-inverse shadow-[var(--shadow-card)] transition hover:bg-green-deep sm:mt-8 sm:w-auto"
+                className="mt-7 inline-flex min-h-13 w-full items-center justify-center gap-3 rounded-full bg-green-forest-dark px-4 text-center text-base font-extrabold text-ink-inverse shadow-[var(--shadow-card)] transition hover:bg-green-deep sm:mt-8 sm:w-auto sm:px-6"
               >
-                <BookOpen aria-hidden="true" size={18} strokeWidth={2} />
+                <BookOpen aria-hidden="true" size={18} strokeWidth={2} className="shrink-0" />
                 Start your free cookbook
               </Link>
+
+              <dl aria-label="Free and Plus" className="mt-20 grid max-w-md gap-2 text-[0.8125rem] leading-[1.4] text-ink-muted sm:hidden">
+                <div className="grid grid-cols-[2rem_1fr] gap-2">
+                  <dt className="font-extrabold text-green-deep">Free</dt>
+                  <dd>You add recipes. Family can read and leave notes.</dd>
+                </div>
+                <div className="grid grid-cols-[2rem_1fr] gap-2">
+                  <dt className="font-extrabold text-green-deep">Plus</dt>
+                  <dd>Contributors can add recipes with a free account.</dd>
+                </div>
+              </dl>
             </div>
           </div>
         </section>
 
-        <section className="relative z-10 mx-auto w-full max-w-[1360px] px-4 pb-16 pt-6 sm:px-8 sm:pb-20 sm:pt-10 lg:px-12 lg:pb-28 lg:pt-12">
+        <section className="relative z-10 mx-auto w-full max-w-[1360px] px-4 pb-10 pt-6 sm:px-8 sm:pb-20 sm:pt-10 lg:px-12 lg:pb-28 lg:pt-12">
           <div className="text-center">
             <h2
               className="text-[clamp(2.5rem,6.5vw,5rem)] font-semibold italic leading-[1.02] tracking-normal text-green-deep"
@@ -170,7 +176,10 @@ export default function LandingPage() {
             <ul className="space-y-6 text-base leading-relaxed text-ink-muted">
               <li><h3 className="font-bold text-green-deep">Invite them to the table</h3><p>On Free, share your cookbook with up to 3 other people. They only need a free account to join.</p></li>
               <li><h3 className="font-bold text-green-deep">Keep their memories, too</h3><p>Family members can read recipes, react, and add notes or memories to recipes.</p></li>
-              <li><h3 className="font-bold text-green-deep">Collect recipes together with Plus</h3><p>When you own a cookbook on Plus, you can invite Contributors to add recipes and edit their own. They can use a free account.</p></li>
+              <li>
+                <h3 className="font-bold text-green-deep">Collect recipes together with Plus</h3>
+                <p>When you own a cookbook on Plus, you can invite Contributors to add recipes and edit their own. They can use a free account.</p>
+              </li>
             </ul>
           </Card>
         </section>
