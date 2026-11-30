@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, ChefHat, Check, Clock, Loader2, Users } from "lucide-react";
 import { Button } from "@/components/ui";
 import { IngredientChecklist } from "./IngredientChecklist";
@@ -14,6 +14,7 @@ interface IdeaCookViewProps {
   idea: AIRecipeIdea;
   onClose: () => void;
   onSave: () => void;
+  descriptionApproval: ReactNode;
   isSaving: boolean;
   error?: string | null;
   cookbookTitle: string;
@@ -23,7 +24,7 @@ interface IdeaCookViewProps {
 // saved recipe page (RecipeDetail) layout — hero, meta grid, method + checkable
 // ingredients — so a user can make the idea right away without committing it to
 // a cookbook, then save it from here if they want to keep it.
-export function IdeaCookView({ idea, onClose, onSave, isSaving, error, cookbookTitle }: IdeaCookViewProps) {
+export function IdeaCookView({ idea, onClose, onSave, descriptionApproval, isSaving, error, cookbookTitle }: IdeaCookViewProps) {
   const [servingScale, setServingScale] = useState(1);
 
   // The idea's ingredients/instructions are plain AI output; adapt them into the
@@ -135,6 +136,7 @@ export function IdeaCookView({ idea, onClose, onSave, isSaving, error, cookbookT
                 {idea.description}
               </p>
             )}
+            {descriptionApproval}
           </div>
 
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-line-soft text-sm lg:border-l lg:pl-8">

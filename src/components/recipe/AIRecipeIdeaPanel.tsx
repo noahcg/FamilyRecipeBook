@@ -72,6 +72,7 @@ export function AIRecipeIdeaPanel({
   const [prompt, setPrompt] = useState(initialPrompt ?? "");
   const [table, setTable] = useState(defaultIdeaTable);
   const [generatedFor, setGeneratedFor] = useState("");
+  const [includeDescription, setIncludeDescription] = useState(false);
   const [idea, setIdea] = useState<AIRecipeIdea | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isGenerating, startGenerating] = useTransition();
@@ -93,6 +94,7 @@ export function AIRecipeIdeaPanel({
           setError(result.error);
           return;
         }
+        setIncludeDescription(false);
         setIdea(result.data);
         setGeneratedFor(summary);
       } catch {
@@ -106,7 +108,7 @@ export function AIRecipeIdeaPanel({
     setError(null);
     startSaving(async () => {
       try {
-        const result = await saveRecipeIdea(resolvedBookId, idea);
+        const result = await saveRecipeIdea(resolvedBookId, idea, includeDescription);
         if (!result.success) {
           setError(result.error);
           return;
@@ -133,6 +135,19 @@ export function AIRecipeIdeaPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoGenerate, initialPrompt]);
 
+  const descriptionApproval = idea?.description ? (
+    <label className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ink">
+      <input
+        type="checkbox"
+        checked={includeDescription}
+        onChange={(event) => setIncludeDescription(event.target.checked)}
+        disabled={isSaving}
+        className="size-4 shrink-0 accent-green-deep"
+      />
+      Include the suggested description when saving
+    </label>
+  ) : null;
+
   // "Make it now" swaps the whole panel for a recipe-page-style cook view, in
   // normal page flow (not an overlay) so it sits in the shell like a real recipe.
   if (idea && cookOpen) {
@@ -141,6 +156,7 @@ export function AIRecipeIdeaPanel({
         idea={idea}
         onClose={() => setCookOpen(false)}
         onSave={handleSave}
+        descriptionApproval={descriptionApproval}
         isSaving={isSaving}
         error={error}
         cookbookTitle={selectedBook?.title ?? "your cookbook"}
@@ -268,6 +284,7 @@ export function AIRecipeIdeaPanel({
                   <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-muted">
                     {idea.description}
                   </p>
+                  {descriptionApproval}
                 </div>
 
                 <p className="mb-5 rounded-md bg-paper-warm p-3 text-sm leading-relaxed text-ink-muted"><span className="font-bold text-green-deep">Requested for this draft: </span>{generatedFor}</p>

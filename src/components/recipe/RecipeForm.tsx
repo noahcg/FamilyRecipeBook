@@ -83,6 +83,18 @@ function RecipeTitleField({
   );
 }
 
+type DescriptionSource = Pick<CreateRecipeInput, "title" | "story" | "ingredients" | "instructions">;
+
+function descriptionSourceFingerprint({ title, story, ingredients, instructions }: DescriptionSource) {
+  return JSON.stringify([
+    title,
+    story ?? "",
+    ingredients.map(({ item, quantity, unit, note, group_label }) =>
+      [item, quantity ?? "", unit ?? "", note ?? "", group_label ?? ""]),
+    instructions.map(({ body, group_label }) => [body, group_label ?? ""]),
+  ]);
+}
+
 interface RecipeFormProps {
   bookId: string;
   categories: BookCategory[];
@@ -400,9 +412,10 @@ export function RecipeForm({
     control,
     setValue,
     getValues,
+    subscribe,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { dirtyFields, errors, isSubmitting },
   } = useForm<CreateRecipeInput>({
     resolver: zodResolver(createRecipeSchema) as Resolver<CreateRecipeInput>,
     mode: "onTouched",
@@ -507,6 +520,94 @@ export function RecipeForm({
   const titleError = errors.title?.message ?? (titleLength > RECIPE_TITLE_MAX_LENGTH ? RECIPE_TITLE_LENGTH_MESSAGE : undefined);
   const watchedIngredients = useWatch({ control, name: "ingredients" });
   const watchedInstructions = useWatch({ control, name: "instructions" });
+  const watchedStory = useWatch({ control, name: "story" });
+  const [descriptionDraft, setDescriptionDraft] = useState<{ text: string; sourceKey: string | null } | null>(null);
+  const [descriptionStatus, setDescriptionStatus] = useState("");
+  const [descriptionRequestStale, setDescriptionRequestStale] = useState(false);
+  const [descriptionError, setDescriptionError] = useState("");
+  const [isSuggestingDescription, setIsSuggestingDescription] = useState(false);
+  const descriptionRequestBusy = useRef(false);
+  const descriptionSourceKey = descriptionSourceFingerprint({
+    title: watchedTitle,
+    story: watchedStory,
+    ingredients: watchedIngredients,
+    instructions: watchedInstructions,
+  });
+  const descriptionIsStale = descriptionDraft !== null && descriptionDraft.sourceKey !== descriptionSourceKey;
+  const showDescriptionStaleMessage = !isSuggestingDescription && (descriptionIsStale || descriptionRequestStale);
+  if (descriptionIsStale && descriptionDraft.sourceKey !== null && descriptionDraft.sourceKey !== getDescriptionSourceKey()) {
+    // Field-array watches can briefly lag an import. Invalidate only once
+    // the current values disagree, even if the author later reverts them.
+    setDescriptionDraft({ ...descriptionDraft, sourceKey: null });
+  }
+
+  function getDescriptionSource(): DescriptionSource {
+    const [title, story, ingredients, instructions] = getValues(["title", "story", "ingredients", "instructions"]);
+    return { title, story, ingredients, instructions };
+  }
+
+  function getDescriptionSourceKey() {
+    return descriptionSourceFingerprint(getDescriptionSource());
+  }
+
+  async function suggestDescription() {
+    if (descriptionRequestBusy.current || isSubmitting) return;
+    const source = getDescriptionSource();
+    const sourceKey = descriptionSourceFingerprint(source);
+    descriptionRequestBusy.current = true;
+    setIsSuggestingDescription(true);
+    setDescriptionRequestStale(false);
+    setDescriptionError("");
+    setDescriptionStatus("Preparing a suggestion…");
+
+    let sourceChanged = false;
+    const unsubscribe = subscribe({
+      name: ["title", "story", "ingredients", "instructions"],
+      formState: { values: true },
+      callback: () => { sourceChanged ||= getDescriptionSourceKey() !== sourceKey; },
+    });
+    try {
+      const result = await generateRecipeDescription({
+        bookId: recipe ? persistedBookId.current : resolvedSelectedBookId,
+        recipeId: recipe?.id,
+        source,
+      });
+      if (sourceChanged || getDescriptionSourceKey() !== sourceKey) {
+        setDescriptionStatus("");
+        setDescriptionRequestStale(true);
+        return;
+      }
+      if (!result.success) {
+        setDescriptionError(result.error);
+        setDescriptionStatus("");
+        return;
+      }
+      setDescriptionDraft({ text: result.description, sourceKey });
+      setDescriptionStatus("Suggestion ready to review.");
+    } catch {
+      setDescriptionError("We couldn’t make a suggestion. Try again or write your own description.");
+      setDescriptionStatus("");
+    } finally {
+      unsubscribe();
+      descriptionRequestBusy.current = false;
+      setIsSuggestingDescription(false);
+    }
+  }
+
+  function finishDescriptionReview(useDraft: boolean) {
+    if (!descriptionDraft || descriptionRequestBusy.current || isSubmitting) return;
+    if (useDraft) {
+      const text = descriptionDraft.text.trim();
+      if (!text || text.length > 500 || getDescriptionSourceKey() !== descriptionDraft.sourceKey) return;
+      setValue("description", text, { shouldDirty: true, shouldValidate: true });
+    }
+    setDescriptionDraft(null);
+    setDescriptionRequestStale(false);
+    setDescriptionError("");
+    setDescriptionStatus(useDraft ? "Description added. Save the recipe to keep it." : "Suggestion discarded.");
+    document.getElementById(useDraft ? "recipe-description" : "suggest-recipe-description")?.focus();
+  }
+
   const stepNumbers = instructionNumbers(watchedInstructions ?? []);
 
   function setInstructionHeadingRun(start: number, label: string | null) {
@@ -864,7 +965,9 @@ export function RecipeForm({
     }
 
     setValue("title", importedRecipe.title, { shouldDirty: true, shouldValidate: true });
-    setValue("description", importedRecipe.description, { shouldDirty: true });
+    if (importSource !== "openai") {
+      setValue("description", importedRecipe.description, { shouldDirty: true });
+    }
     setValue("source_name", importedRecipe.source_name, { shouldDirty: true });
     setValue("story", importedRecipe.story, { shouldDirty: true });
     setValue("prep_minutes", importedRecipe.prep_minutes || undefined, { shouldDirty: true });
@@ -879,6 +982,19 @@ export function RecipeForm({
     const projected = projectRecipeUnits(source, metricUnits);
     replaceIngredients(projected.ingredients);
     replaceInstructions(projected.instructions);
+    setDescriptionDraft(importSource === "openai" && importedRecipe.description.trim()
+      ? {
+          text: importedRecipe.description,
+          sourceKey: descriptionSourceFingerprint({
+            title: importedRecipe.title,
+            story: importedRecipe.story,
+            ...projected,
+          }),
+        }
+      : null);
+    setDescriptionStatus("");
+    setDescriptionRequestStale(false);
+    setDescriptionError("");
     setRecipeImportedViaUpload(true);
     setConfirmImportReplace(false);
     setPhotoImportReviewNotice(
@@ -1068,11 +1184,7 @@ export function RecipeForm({
         setPhotoFile(null);
       }
 
-      // Auto-fill from Pexels so the recipe page never renders empty placeholder
-      // areas. The photo is only picked for new recipes, but a missing
-      // description is filled on every save — including existing recipes — so
-      // older recipes can be backfilled just by opening Edit and saving.
-      let description = data.description;
+      // New recipes may get a stock photo when the author has not picked one.
       const photoAttribution: Pick<
         CreateRecipeInput,
         "photo_source" | "photo_author" | "photo_author_url" | "photo_source_url"
@@ -1105,15 +1217,9 @@ export function RecipeForm({
         }
       }
 
-      if (!description?.trim()) {
-        try {
-          const generated = await generateRecipeDescription(data.title, ingredientNames);
-          if (generated) description = generated;
-        } catch {
-          // Optional description generation must not prevent saving.
-        }
-      }
-
+      const description = isEdit && !dirtyFields.description
+        ? undefined
+        : data.description?.trim() ? data.description : "";
       const payload = {
         ...data,
         ...savedFields,
@@ -1525,13 +1631,76 @@ export function RecipeForm({
               error={errors.story?.message}
               {...register("story")}
             />
-            <Textarea
-              label="Short description (optional)"
-              placeholder="A short paragraph about the dish"
-              hint="Left blank? We'll write a short description for you when you save."
-              error={errors.description?.message}
-              {...register("description")}
-            />
+            <div className="space-y-3">
+              <Textarea
+                id="recipe-description"
+                label="Short description (optional)"
+                placeholder="A short paragraph about the dish"
+                error={errors.description?.message}
+                rows={2}
+                className="!min-h-20"
+                {...register("description")}
+              />
+              {descriptionDraft && (
+                <div className="pt-2">
+                  <Textarea
+                    label="Suggested description — AI draft"
+                    value={descriptionDraft.text}
+                    rows={2}
+                    className="!min-h-20"
+                    maxLength={500}
+                    disabled={isSuggestingDescription || descriptionIsStale || isSubmitting}
+                    onChange={(event) => setDescriptionDraft({ ...descriptionDraft, text: event.target.value })}
+                  />
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                {descriptionDraft && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="min-h-11"
+                    disabled={isSuggestingDescription || descriptionIsStale || isSubmitting || !descriptionDraft.text.trim()}
+                    onClick={() => finishDescriptionReview(true)}
+                  >
+                    Use description
+                  </Button>
+                )}
+                <Button
+                  id="suggest-recipe-description"
+                  type="button"
+                  variant={descriptionDraft ? "ghost" : "secondary"}
+                  size="sm"
+                  className="min-h-11"
+                  loading={isSuggestingDescription}
+                  disabled={isSubmitting}
+                  onClick={suggestDescription}
+                >
+                  {descriptionDraft ? "Regenerate" : "Suggest a description"}
+                </Button>
+                {descriptionDraft && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="min-h-11"
+                    disabled={isSuggestingDescription || isSubmitting}
+                    onClick={() => finishDescriptionReview(false)}
+                  >
+                    Discard
+                  </Button>
+                )}
+              </div>
+              <p role="status" className={showDescriptionStaleMessage ? "text-sm text-ink-soft" : "sr-only"}>
+                {showDescriptionStaleMessage
+                  ? descriptionDraft
+                    ? "Recipe details changed. Regenerate before using this suggestion."
+                    : "Recipe details changed. Ask for a new suggestion."
+                  : descriptionStatus}
+              </p>
+              {descriptionError && <p role="alert" className="text-sm text-danger">{descriptionError}</p>}
+            </div>
           </div>
         </section>
 

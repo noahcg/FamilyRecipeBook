@@ -63,6 +63,19 @@ test('recipe saves are atomic and retain authenticated permissions', async t => 
     assert.equal(await reopen(), null);
     await rpc(owner, recipe.id, {}, null, [{body:'Mix'}]);
   });
+  await t.test('blank, approved, omitted and explicitly cleared descriptions survive reopening', async () => {
+    const blank = (await rpc(owner, null, { title: 'Blank description', description: '' })).rows[0].recipe;
+    const reopen = async () => (await as(owner, () => db.query(
+      'select description from recipes where id=$1', [blank.id],
+    ))).rows[0].description;
+    assert.equal(await reopen(), '');
+    await rpc(owner, blank.id, { description: 'Description edited and accepted by the author.' }, null, null);
+    await rpc(owner, blank.id, { story: 'Unrelated change' }, null, null);
+    assert.equal(await reopen(), 'Description edited and accepted by the author.');
+    await rpc(owner, blank.id, { description: '' }, null, null);
+    assert.equal(await reopen(), '');
+    await as(owner, () => db.query('delete from recipes where id=$1', [blank.id]));
+  });
   await t.test('failed replacement preserves header, ingredient and instruction IDs',async()=>{
     const beforeIngredients=(await db.query('select * from recipe_ingredients where recipe_id=$1',[recipe.id])).rows;
     const beforeInstructions=(await db.query('select * from recipe_instructions where recipe_id=$1',[recipe.id])).rows;

@@ -59,7 +59,7 @@ function bodyForCase(testCase, promptBuilders, contract, maxOutputTokens, modelO
   if (testCase.task === "recipeGeneration") {
     messages = promptBuilders.buildRecipeGenerationMessages(testCase.prompt, testCase.categories);
   } else if (testCase.task === "recipeDescription") {
-    messages = promptBuilders.buildRecipeDescriptionMessages(testCase.title, testCase.ingredients);
+    messages = promptBuilders.buildRecipeDescriptionMessages(testCase.title, testCase.descriptionOptions);
   } else if (testCase.task === "recipeImageSearchQuery") {
     messages = promptBuilders.buildRecipeImageSearchMessages(testCase.title, testCase.ingredients);
   } else {
@@ -82,6 +82,10 @@ function bodyForCase(testCase, promptBuilders, contract, maxOutputTokens, modelO
 
 async function runOne({ accountId, apiToken, model, testCase, promptBuilders, contract, registry }) {
   const config = registry.resolveCloudflareTaskConfig(testCase.task, {});
+  if (testCase.task === "recipeDescription") {
+    const descriptionOptions = promptBuilders.recipeDescriptionOptions(testCase.ingredients, testCase.instructions ?? [], testCase.story);
+    testCase = { ...testCase, descriptionOptions };
+  }
   const body = bodyForCase(
     testCase,
     promptBuilders,
@@ -106,7 +110,10 @@ async function runOne({ accountId, apiToken, model, testCase, promptBuilders, co
     if (output === null || output === undefined || output === "") {
       return { model, caseId: testCase.id, task: testCase.task, callSuccess: false, durationMs, errorCategory: "invalid_response" };
     }
-    return { model, caseId: testCase.id, task: testCase.task, callSuccess: true, durationMs, usage: extractUsage(json), evaluation: evaluateCase(testCase, output), output };
+    const descriptionOutput = testCase.descriptionOptions
+      ? promptBuilders.selectRecipeDescriptionOption(testCase.descriptionOptions, output) ?? ""
+      : output;
+    return { model, caseId: testCase.id, task: testCase.task, callSuccess: true, durationMs, usage: extractUsage(json), evaluation: evaluateCase(testCase, descriptionOutput), output: descriptionOutput };
   } catch (error) {
     return { model, caseId: testCase.id, task: testCase.task, callSuccess: false, durationMs: Date.now() - startedAt, errorCategory: error?.name === "TimeoutError" ? "timeout" : "network" };
   }

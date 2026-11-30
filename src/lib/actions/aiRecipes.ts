@@ -392,7 +392,8 @@ export async function generateRecipeIdea(
 
 export async function saveRecipeIdea(
   bookId: string,
-  idea: AIRecipeIdea
+  idea: AIRecipeIdea,
+  includeDescription = false
 ): Promise<ActionResult<Recipe>> {
   const parsed = aiRecipeIdeaSchema.safeParse(idea);
   if (!parsed.success) {
@@ -404,6 +405,7 @@ export async function saveRecipeIdea(
 
   return createRecipe(bookId, {
     ...parsed.data,
+    description: includeDescription === true ? parsed.data.description : "",
     photo_url,
     source_name: parsed.data.source_name || "AI Recipe Idea",
     ingredients: parsed.data.ingredients.map((ingredient) => ({
