@@ -303,6 +303,18 @@ select:focus-visible {
   .landing-page.paper-texture::before {
     content: none;
   }
+
+  @supports (-webkit-touch-callout: none) {
+    /* iOS clips fixed paint behind Safari's floating toolbar. Keep the
+       pill clear of that edge and its shadow entirely inside the pill. */
+    .public-mobile-nav {
+      bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    .public-mobile-nav-pill {
+      box-shadow: inset 0 1px 0 rgb(255 252 246 / 10%);
+    }
+  }
 }
 
 .cookbook-sidebar {

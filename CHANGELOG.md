@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.7] - 2026-11-30
+
+### Fixes
+
+- Keep the public navigation pill and its shadow clear of the bottom toolbar in mobile Safari.
+
 ## [1.2.6] - 2026-11-30
 
 ### Fixes

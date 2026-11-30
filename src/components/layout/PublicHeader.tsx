@@ -19,8 +19,8 @@ export function PublicHeader() {
   const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
   const isActive = (href: string, exact?: boolean) => exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
   const mobileNav = (
-    <nav aria-label="Mobile public navigation" className="fixed inset-x-0 bottom-[calc(0.5rem+env(safe-area-inset-bottom,0px))] z-50 px-2 sm:px-4 lg:hidden">
-      <div className="mx-auto flex h-[62px] w-max max-w-full items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-[30px] border border-green-deep bg-green-forest-dark p-1.5 shadow-[0_10px_28px_rgba(31,58,45,0.24),inset_0_1px_0_rgba(255,252,246,0.10)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <nav aria-label="Mobile public navigation" className="public-mobile-nav fixed inset-x-0 bottom-[calc(0.5rem+env(safe-area-inset-bottom,0px))] z-50 px-2 sm:px-4 lg:hidden">
+      <div className="public-mobile-nav-pill mx-auto flex h-[62px] w-max max-w-full items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-[30px] border border-green-deep bg-green-forest-dark p-1.5 shadow-[0_10px_28px_rgba(31,58,45,0.24),inset_0_1px_0_rgba(255,252,246,0.10)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {links.map(({ href, label, icon: Icon, exact }) => {
           const active = isActive(href, exact);
           return (
