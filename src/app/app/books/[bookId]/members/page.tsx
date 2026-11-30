@@ -32,12 +32,12 @@ const ROLE_GUIDE = [
   },
   {
     label: "Contributor",
-    description: "Can add recipes, edit their own, and invite people if the keeper allows it.",
+    description: "Can read recipes and add notes or memories. They can add recipes and edit their own while the owner has Plus. They can invite people if the keeper allows it.",
     icon: BookOpen,
   },
   {
     label: "Family",
-    description: "Can view, react, and add notes and memories.",
+    description: "Can read recipes, react, and add notes or memories.",
     icon: Users,
   },
 ];
@@ -161,7 +161,7 @@ export default async function MembersPage({ params }: Props) {
         ) : members.length === 0 ? (
           <EmptyState
             title="Invite someone you cook with"
-            description="Share the book with family or friends so recipes, notes, and memories stay in one place."
+            description="Share the book with family or friends so they can read recipes and add notes or memories."
             action={
               userRole === "keeper" ? (
                 <Link href={`/app/books/${bookId}/members/add`}>

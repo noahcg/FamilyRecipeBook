@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, Link2, Share2 } from "lucide-react";
 import { Button, Input, Select } from "@/components/ui";
+import { invitationAccessDescription } from "@/lib/collaborationCopy";
 import { createShareableInvitation } from "@/lib/actions/shareableInvitations";
 
 type Allowance = { isFree: boolean; canShare: boolean; remaining: number | null } | null;
@@ -80,6 +81,10 @@ export function ShareableInvitationForm({ bookId, sharingAllowance }: { bookId: 
             <option value="family">Family</option>
             {!sharingAllowance?.isFree && <option value="contributor">Contributor</option>}
           </Select>
+          <p className="text-sm leading-relaxed text-ink-muted">
+            {invitationAccessDescription(role, sharingAllowance ? !sharingAllowance.isFree : null)}
+          </p>
+          {sharingAllowance?.isFree && <p className="text-sm text-ink-muted">The cookbook owner needs Plus to invite Contributors.</p>}
           <Button type="button" variant="secondary" loading={loading} disabled={!sharingAllowance || !sharingAllowance.canShare} onClick={createLink}><Link2 size={16} /> Create invitation link</Button>
           {sharingAllowance?.remaining === 0 && <p className="text-sm text-ink-muted">All sharing spots are in use. People can join when a spot opens or the owner upgrades to Plus.</p>}
         </>

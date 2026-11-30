@@ -27,14 +27,14 @@ export default async function AddMemberOnboardingPage({ searchParams }: Props) {
       title={book?.sharing_enabled ? "Share this book with someone" : "Your private cookbook is ready"}
       description={
         book?.sharing_enabled
-          ? "Invite family to browse recipes, react, and add notes and memories."
+          ? "Invite family to read recipes, react, and add notes or memories."
           : "You can turn on sharing later from cookbook settings when you are ready to invite members."
       }
       maxWidth="md"
       sideImageSrc="/images/entry/add-family.jpg"
       sideImageAlt="Family-style dinner table with shared food"
       sideTitle="Bring the people behind the recipes into the book."
-      sideDescription="Free includes up to 3 people with Family access. With Plus, invite more people and Contributors who can add recipes."
+      sideDescription="Free includes up to 3 people with Family access. A cookbook owner with Plus can also invite Contributors to add recipes with a free account."
       sideNote="Recipes are better when everyone can add their part."
     >
       {book?.sharing_enabled ? (

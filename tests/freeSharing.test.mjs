@@ -169,14 +169,17 @@ test("Free cookbook sharing database permissions and limits", async (t) => {
     assert.equal((await db.query("select count(*)::int as n from recipes where book_id=$1",[personal.id])).rows[0].n,50);
     assert.equal((await db.query("select count(*)::int as n from recipes where book_id=$1",[paid.id])).rows[0].n,1);
   });
-  await t.test("downgraded Plus cookbooks make existing Contributors read-only", async () => {
+  await t.test("a Contributor's personal Plus cannot restore recipe access after the owner downgrades", async () => {
     const b=await book(); const contributor=await user();
     await db.query("update billing_accounts set status='active', plan='plus' where user_id=$1",[b.owner]);
     await accepts(contributor,await invite(b,contributor,'contributor'));
     const recipe=randomUUID();
     await asUser(contributor,()=>db.query("insert into recipes(id,book_id,title,created_by) values ($1,$2,'Contributor recipe',$3)",[recipe,b.id,contributor]));
     await db.query("update billing_accounts set status='canceled', plan='free' where user_id=$1",[b.owner]);
+    await db.query("update billing_accounts set status='active', plan='plus' where user_id=$1",[contributor]);
     await asUser(contributor,async()=> {
+      assert.equal((await db.query("select title from recipes where id=$1",[recipe])).rows[0].title, "Contributor recipe");
+      await db.query("insert into recipe_stories(recipe_id,author_id,body) values ($1,$2,'A recipe memory')",[recipe,contributor]);
       await assert.rejects(db.query("insert into recipes(book_id,title,created_by) values ($1,'Blocked',$2)",[b.id,contributor]), /row-level security|CONTRIBUTOR_REQUIRES_PLUS/);
       assert.equal((await db.query("update recipes set title='Blocked' where id=$1 returning id",[recipe])).rows.length,0);
       assert.equal((await db.query("delete from recipes where id=$1 returning id",[recipe])).rows.length,0);

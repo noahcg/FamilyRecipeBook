@@ -21,12 +21,12 @@ const ROLE_GUIDE = [
   },
   {
     label: "Contributor",
-    description: "Can add recipes, edit their own, and invite people if the keeper allows it.",
+    description: "Can read recipes and add notes or memories. They can add recipes and edit their own while the owner has Plus. They can invite people if the keeper allows it.",
     icon: BookOpen,
   },
   {
     label: "Family",
-    description: "Can view, react, and add notes and memories.",
+    description: "Can read recipes, react, and add notes or memories.",
     icon: Users,
   },
 ];
@@ -51,7 +51,7 @@ export default async function AddMemberPage({ params }: Props) {
             Share this book with someone
           </h1>
           <p className="mt-2 max-w-prose text-sm text-ink-muted">
-            Invite family to share recipes, memories, and more.
+            Invite people to read recipes and add notes or memories. With Plus, the cookbook owner can also offer Contributor access so invitees can add recipes.
           </p>
         </div>
 
