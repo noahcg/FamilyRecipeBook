@@ -1,9 +1,9 @@
 "use client";
 
 import { mediaUrl } from "@/lib/media";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -58,6 +58,7 @@ import type {
 interface RecipeDetailProps {
   recipe: RecipeWithRelations;
   bookId: string;
+  deleteReturnPath: string;
   userRole: BookRole | null;
   userId: string;
   userReactions: UserReactions;
@@ -141,6 +142,7 @@ const recipeNavControl = "relative isolate inline-flex h-11 min-w-11 items-cente
 export function RecipeDetail({
   recipe,
   bookId,
+  deleteReturnPath,
   userRole,
   userId,
   userReactions,
@@ -168,6 +170,9 @@ export function RecipeDetail({
   const [originalsOpen, setOriginalsOpen] = useState(false);
   const [shareMessage, setShareMessage] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const deleteInFlight = useRef(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleted, setDeleted] = useState(false);
   const [servingScale, setServingScale] = useState(1);
   const [isAddingGroceries, startAddingGroceries] = useTransition();
   const [groceryMessage, setGroceryMessage] = useState<string | null>(null);
@@ -258,14 +263,27 @@ export function RecipeDetail({
   }
 
   async function handleDelete() {
+    if (deleteInFlight.current) return;
+    deleteInFlight.current = true;
     setDeleting(true);
-    const result = await deleteRecipe(bookId, recipe.id);
+    setDeleteError(null);
+
+    const result = await deleteRecipe(bookId, recipe.id).catch((error: unknown) => {
+      unstable_rethrow(error);
+      return {
+        success: false,
+        error: "Could not confirm deletion. Check the cookbook before trying again.",
+      } as const;
+    });
     if (!result.success) {
+      deleteInFlight.current = false;
       setDeleting(false);
-      setDeleteOpen(false);
-    } else {
-      router.push(`/app/books/${bookId}`);
+      setDeleteError(result.error);
+      return;
     }
+
+    setDeleted(true);
+    router.replace(deleteReturnPath);
   }
 
   function openTransfer(mode: "copy" | "move") {
@@ -384,6 +402,17 @@ export function RecipeDetail({
         formatGroceryMessage(result.data.added, result.data.updated, result.data.skipped)
       );
     });
+  }
+
+  if (deleted) {
+    return (
+      <div className="mx-auto max-w-xl space-y-4 px-5 py-8">
+        <p role="status">Recipe deleted.</p>
+        <Link href={deleteReturnPath} className="font-bold text-green-deep underline">
+          Return to cookbook
+        </Link>
+      </div>
+    );
   }
 
   return (
@@ -517,7 +546,7 @@ export function RecipeDetail({
                       <button
                         type="button"
                         className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-danger transition-colors hover:bg-green-pale"
-                        onClick={() => { setMenuOpen(false); setDeleteOpen(true); }}
+                        onClick={() => { setMenuOpen(false); setDeleteError(null); setDeleteOpen(true); }}
                       >
                         <Trash2 size={15} strokeWidth={1.75} />
                         Delete recipe
@@ -820,7 +849,7 @@ export function RecipeDetail({
 
       <Dialog
         open={deleteOpen}
-        onClose={() => setDeleteOpen(false)}
+        onClose={() => { if (!deleteInFlight.current) setDeleteOpen(false); }}
         title="Delete recipe?"
       >
         <p className="mb-5 text-sm text-ink-muted">
@@ -828,6 +857,7 @@ export function RecipeDetail({
           <span className="font-semibold text-ink">{recipe.title}</span> and all
           its memories. This cannot be undone.
         </p>
+        {deleteError && <p role="alert" className="mb-4 text-sm text-danger">{deleteError}</p>}
         <div className="flex gap-3">
           <Button
             variant="secondary"

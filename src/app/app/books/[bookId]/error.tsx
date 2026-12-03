@@ -4,9 +4,8 @@ import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui";
 
-export default function BookError({ reset }: {
-  error: Error & { digest?: string };
-  reset: () => void;
+export default function BookError({ retry }: {
+  retry: () => void;
 }) {
   return (
     <div
@@ -30,9 +29,9 @@ export default function BookError({ reset }: {
           This cookbook did not load cleanly. Try again, or head back to your books.
         </p>
         <div className="flex gap-3 justify-center">
-          <Button variant="secondary" onClick={reset}>Try again</Button>
-          <Link href="/app">
-            <Button variant="primary">My book</Button>
+          <Button variant="secondary" onClick={retry}>Try again</Button>
+          <Link href="/app/bookshelf">
+            <Button variant="primary">Bookshelf</Button>
           </Link>
         </div>
       </div>

@@ -320,6 +320,7 @@ export async function deleteRecipe(
   if (error || !deleted) return { success: false, error: error?.message ?? "Recipe could not be deleted. Your access may have changed." };
 
   revalidatePath(`/app/books/${bookId}`);
+  revalidatePath(`/app/books/${bookId}/recipes`);
   return { success: true, data: undefined };
 }
 
