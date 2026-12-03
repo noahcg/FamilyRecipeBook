@@ -103,7 +103,7 @@ export const UI_LIBRARY = [
     name: "RecipeStoryNote",
     importName: "RecipeStoryNote",
     source: "src/components/ui/RecipeStoryNote.tsx",
-    useWhen: "Displaying the personal story or memory attached to a recipe.",
+    useWhen: "Displaying a read-only recipe story or memory with authored line breaks and optional credit.",
   },
   {
     name: "BottomNav",
