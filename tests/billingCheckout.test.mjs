@@ -6,7 +6,7 @@ import ts from "typescript";
 const source = await readFile(new URL("../src/app/api/billing/checkout/route.ts", import.meta.url), "utf8");
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } });
 
-async function checkout({ customer, failure, status = "canceled", stripeStatus = "canceled", saveFails = false }) {
+async function checkout({ customer, failure, status = "canceled", stripeStatus = "canceled", saveFails = false, query = "" }) {
   const calls = [];
   const billing = { stripe_customer_id: "cus_old", stripe_subscription_id: "sub_old", status };
   const admin = { from: () => ({
@@ -32,7 +32,23 @@ async function checkout({ customer, failure, status = "canceled", stripeStatus =
     name => { assert.ok(mocks[name], name); return mocks[name]; }, exports,
     { env: { STRIPE_PLUS_ANNUAL_PRICE_ID: "price_mock" } }, { info() {}, error() {} },
   );
-  return { response: await exports.POST(), calls };
+  return { response: await exports.POST(new Request(`https://example.com/api/billing/checkout${query}`)), calls };
+}
+
+for (const [query, success, cancel] of [
+  ["?source=cookbook-limit", "/app/bookshelf?billing=processing", "/app/bookshelf?billing=canceled"],
+  ["?source=cookbook-draft", "/app/bookshelf?billing=processing&draft=1", "/app/bookshelf?billing=canceled&draft=1"],
+  ["?source=https://outside.invalid&returnTo=https://outside.invalid", "/app?billing=processing", "/pricing?billing=canceled"],
+  ["", "/app?billing=processing", "/pricing?billing=canceled"],
+]) {
+  test(`checkout uses fixed return destinations for ${query || "the default flow"}`, async () => {
+    const { response, calls } = await checkout({ customer: { id: "cus_old" }, query });
+    assert.equal(response.status, 200);
+    const [ , session ] = calls.find(([operation]) => operation === "checkout");
+    assert.equal(session.success_url, `https://example.com${success}`);
+    assert.equal(session.cancel_url, `https://example.com${cancel}`);
+    assert.deepEqual(session.line_items, [{ price: "price_mock", quantity: 1 }]);
+  });
 }
 
 for (const scenario of [{ failure: { code: "resource_missing" } }, { customer: { deleted: true } }]) {

@@ -97,12 +97,15 @@ export async function assertFeatureAccess(userId: string, feature: FeatureKey) {
   if (!(await canUseFeature(userId, feature))) throw new EntitlementError("FEATURE_REQUIRES_PLUS", "This feature is included with Plus.");
 }
 
+export const COOKBOOK_LIMIT_MESSAGE = "Free accounts include one cookbook. Upgrade to Plus for unlimited cookbooks.";
+
 export async function assertCanCreateCookbook(userId: string) {
   const entitlements = await getEffectiveEntitlements(userId);
   if (entitlements.maxCookbooks === null) return;
   const supabase = await createClient();
-  const { count } = await supabase.from("recipe_books").select("id", { count: "exact", head: true }).eq("owner_id", userId);
-  if ((count ?? 0) >= entitlements.maxCookbooks) throw new EntitlementError("COOKBOOK_LIMIT_REACHED", "Free accounts include one cookbook. Upgrade to Plus for unlimited cookbooks.");
+  const { count, error } = await supabase.from("recipe_books").select("id", { count: "exact", head: true }).eq("owner_id", userId);
+  if (error || count === null) throw new Error("Cookbook count could not be loaded.");
+  if (count >= entitlements.maxCookbooks) throw new EntitlementError("COOKBOOK_LIMIT_REACHED", COOKBOOK_LIMIT_MESSAGE);
 }
 
 function loadCookbookOwnerBilling(admin: ReturnType<typeof createServiceClient>, ownerId: string) {

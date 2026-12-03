@@ -12,6 +12,7 @@ interface DialogProps {
   title?: string;
   /** Required for screen readers when no visible `title` is provided. */
   ariaLabel?: string;
+  ariaDescribedBy?: string;
   children: React.ReactNode;
   className?: string;
 }
@@ -21,6 +22,7 @@ export function Dialog({
   onClose,
   title,
   ariaLabel,
+  ariaDescribedBy,
   children,
   className,
 }: DialogProps) {
@@ -60,6 +62,7 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         aria-label={title ? undefined : ariaLabel}
+        aria-describedby={ariaDescribedBy}
         className={clsx(
           "relative w-full sm:max-w-lg",
           "rounded-t-2xl sm:rounded-2xl shadow-lg",
