@@ -467,11 +467,11 @@ export function UiCatalog() {
               </Example>
             </div>
             <div className="grid gap-4 lg:grid-cols-2">
-              <Example title="RecipeStoryNote · with author">
+              <Example title="RecipeStoryNote · read-only with author">
                 <RecipeStoryNote story="This was always the first thing to disappear at Sunday dinner." author="Grandma Rosa" />
               </Example>
-              <Example title="RecipeStoryNote · story only">
-                <RecipeStoryNote story="Double the lemon if the family is coming over." />
+              <Example title="RecipeStoryNote · multiline story">
+                <RecipeStoryNote story={"Double the lemon if the family is coming over.\n\nJosé always did."} />
               </Example>
             </div>
           </div>

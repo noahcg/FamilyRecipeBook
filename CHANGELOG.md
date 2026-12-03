@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.8] - 2026-12-03
+
+### Updates
+
+- HC-FB-004: Show the family story in a full-width panel below the recipe title and photo in cookbooks, saved offline recipes, and shared recipe links. Preserve authored line breaks and add a Jump to recipe link for longer stories.
+
 ## [1.2.7] - 2026-11-30
 
 ### Fixes

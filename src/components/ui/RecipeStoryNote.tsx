@@ -1,5 +1,4 @@
 import { clsx } from "clsx";
-import { Pencil } from "lucide-react";
 
 interface RecipeStoryNoteProps {
   story: string;
@@ -9,14 +8,8 @@ interface RecipeStoryNoteProps {
 
 function RecipeStoryNote({ story, author, className }: RecipeStoryNoteProps) {
   return (
-    <div className={clsx("story-note relative", className)}>
-      <Pencil
-        size={14}
-        strokeWidth={1.75}
-        className="absolute top-3 right-3 opacity-30"
-        style={{ color: "var(--color-cinnamon)" }}
-      />
-      <p className="pr-5">{story}</p>
+    <div className={clsx("story-note", className)}>
+      <p className="max-w-5xl whitespace-pre-wrap break-words">{story}</p>
       {author && (
         <p
           className="mt-2 text-sm opacity-70"

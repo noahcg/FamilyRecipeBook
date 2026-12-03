@@ -1627,7 +1627,7 @@ export function RecipeForm({
             <Textarea
               label="The story behind this recipe"
               placeholder="Add a note or memory…"
-              hint="This will appear near the top of the recipe page."
+              hint="Optional. Your story appears near the top of the recipe page, below the title and photo."
               error={errors.story?.message}
               {...register("story")}
             />

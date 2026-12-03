@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, BookOpen, Clock, Download, Trash2, Users } from "lucide-react";
+import { ArrowLeft, Download, Trash2 } from "lucide-react";
+import { clsx } from "clsx";
 import { AppShell } from "@/components/layout/AppShell";
-import { Button, EmptyState } from "@/components/ui";
+import { Button, EmptyState, RecipeStoryNote } from "@/components/ui";
 import { IngredientChecklist } from "./IngredientChecklist";
 import { InstructionList } from "./InstructionList";
+import { RecipeStory } from "./RecipeStory";
 import { ServingScaler } from "./ServingScaler";
 import {
   createOfflinePhotoUrl,
@@ -114,27 +116,22 @@ export function OfflineRecipeDetail({ bookId, recipeId }: OfflineRecipeDetailPro
   const shellBookId = bookId ?? record.bookId;
   const offlineHref = bookId ? `/app/books/${bookId}/offline` : "/app/offline";
   const sourceName = firstNonEmpty(recipe.source_name, recipe.creator?.full_name) ?? "Family";
-  // Only a real, human-written story gets the handwriting treatment; a plain
-  // description renders as normal text below.
-  const story = recipe.story ?? recipe.stories?.[0]?.body ?? null;
+  const familyNote = recipe.story == null ? recipe.stories?.[0] : undefined;
+  const jumpTarget = recipe.instructions.length ? "instructions" : recipe.ingredients.length ? "ingredients" : undefined;
   const displayedServings = recipe.servings ? recipe.servings * servingScale : recipe.servings;
 
   return (
     <AppShell bookId={shellBookId}>
       <article>
-        <header className="relative h-[310px] overflow-hidden bg-green-pale sm:h-[360px] lg:h-[390px] lg:rounded-tr-xl">
-          <div className="absolute inset-0">
-            {photoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
+        <header className={clsx("relative overflow-hidden lg:rounded-tr-xl", photoUrl ? "h-[310px] bg-green-pale sm:h-[360px] lg:h-[390px]" : "bg-green-deep")}>
+          {photoUrl && (
+            <div className="absolute inset-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={photoUrl} alt={recipe.title} className="h-full w-full object-cover" />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center">
-                <BookOpen size={70} strokeWidth={1} className="text-green-sage opacity-50" />
-              </div>
-            )}
-          </div>
-          <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/30 to-black/10" />
-          <div className="absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/45 to-transparent pb-14 pt-4 sm:pt-5">
+              <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/30 to-black/10" />
+            </div>
+          )}
+          <div className={clsx("z-20 pt-4 sm:pt-5", photoUrl ? "absolute inset-x-0 top-0 bg-gradient-to-b from-black/45 to-transparent pb-14" : "relative")}>
             <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-4 px-4 sm:px-5 lg:px-8">
               <Link
                 href={offlineHref}
@@ -153,7 +150,7 @@ export function OfflineRecipeDetail({ bookId, recipeId }: OfflineRecipeDetailPro
               </button>
             </div>
           </div>
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/45 to-transparent pb-8 pt-24">
+          <div className={clsx("pb-8", photoUrl ? "absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/45 to-transparent pt-24" : "pt-5")}>
             <div className="mx-auto max-w-[1320px] px-4 sm:px-5 lg:px-8">
               <div className="max-w-4xl text-ink-inverse">
                 <p className="mb-3 inline-flex rounded-full bg-white-soft/18 px-3 py-1 text-xs font-bold uppercase tracking-[0.08em] text-white/86">
@@ -169,18 +166,6 @@ export function OfflineRecipeDetail({ bookId, recipeId }: OfflineRecipeDetailPro
                 <div className="mt-5 flex max-h-12 flex-wrap items-center gap-x-6 gap-y-2 overflow-hidden text-sm text-white/86">
                   <span className="max-w-full truncate font-semibold text-white">From {sourceName}</span>
                   <span>Saved {formatDate(record.savedAt)}</span>
-                  {displayedServings != null && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <Users size={15} />
-                      Serves {displayedServings}
-                    </span>
-                  )}
-                  {recipe.cook_minutes != null && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock size={15} />
-                      {formatDuration(recipe.cook_minutes)}
-                    </span>
-                  )}
                 </div>
               </div>
             </div>
@@ -188,21 +173,15 @@ export function OfflineRecipeDetail({ bookId, recipeId }: OfflineRecipeDetailPro
         </header>
 
         <div className="mx-auto max-w-[1320px] px-4 sm:px-5 lg:px-8">
-          <section className="grid gap-8 border-b border-line-soft py-7 lg:grid-cols-[minmax(0,1fr)_330px] xl:grid-cols-[minmax(0,1fr)_360px]">
-            <div className="max-w-[820px]">
-              {story && (
-                <blockquote className="border-l-2 border-accent-honey pl-5 text-lg leading-relaxed text-accent-cinnamon">
-                  <p style={{ fontFamily: "var(--font-hand)" }}>{story}</p>
-                </blockquote>
-              )}
-              {recipe.description && recipe.description !== story && (
-                <p className="mt-5 max-w-3xl text-base leading-relaxed text-ink-muted">
-                  {recipe.description}
-                </p>
-              )}
-            </div>
+          <RecipeStory story={recipe.story} jumpTarget={jumpTarget} />
+          <section className="grid gap-x-8 gap-y-4 border-b border-line-soft pb-6 pt-4 lg:grid-cols-[minmax(0,1fr)_330px] xl:grid-cols-[minmax(0,1fr)_360px]">
+            {recipe.description && recipe.description !== recipe.story && (
+              <p className="max-w-3xl text-base leading-relaxed text-ink-muted">
+                {recipe.description}
+              </p>
+            )}
 
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-line-soft text-sm lg:border-l lg:pl-8">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-line-soft text-sm lg:col-start-2 lg:border-l lg:pl-8">
               <div>
                 <dt className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">Servings</dt>
                 <dd className="mt-1 font-bold text-green-deep">{displayedServings ?? "Not specified"}</dd>
@@ -235,14 +214,16 @@ export function OfflineRecipeDetail({ bookId, recipeId }: OfflineRecipeDetailPro
           <div className="grid gap-10 py-8 lg:grid-cols-[minmax(0,1fr)_330px] xl:grid-cols-[minmax(0,1fr)_360px]">
             <div className="min-w-0">
               {recipe.instructions.length > 0 && (
-                <section id="instructions" className="max-w-[820px]">
+                <section className="max-w-[820px]">
                   <div className="mb-6 flex flex-col gap-3 border-b border-line-soft pb-4 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
                     <div className="min-w-0">
                       <p className="mb-1 text-xs font-bold uppercase tracking-[0.08em] text-accent-cinnamon">
                         Method
                       </p>
                       <h2
-                        className="text-3xl font-bold text-green-deep"
+                        id="instructions"
+                        tabIndex={-1}
+                        className="scroll-mt-8 text-3xl font-bold text-green-deep"
                         style={{ fontFamily: "var(--font-playfair)" }}
                       >
                         How to make it
@@ -265,7 +246,9 @@ export function OfflineRecipeDetail({ bookId, recipeId }: OfflineRecipeDetailPro
                       What you need
                     </p>
                     <h2
-                      className="text-2xl font-bold text-green-deep"
+                      id="ingredients"
+                      tabIndex={-1}
+                      className="scroll-mt-8 text-2xl font-bold text-green-deep"
                       style={{ fontFamily: "var(--font-playfair)" }}
                     >
                       Ingredients
@@ -288,6 +271,12 @@ export function OfflineRecipeDetail({ bookId, recipeId }: OfflineRecipeDetailPro
               </section>
             </aside>
           </div>
+          {familyNote?.body.trim() && familyNote.body !== recipe.description && (
+            <section className="max-w-3xl border-t border-line-soft py-6">
+              <h2 className="font-display text-xl font-bold text-green-deep">Family note</h2>
+              <RecipeStoryNote className="mt-2" story={familyNote.body} author={familyNote.author?.full_name ?? undefined} />
+            </section>
+          )}
         </div>
       </article>
     </AppShell>

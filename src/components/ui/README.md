@@ -36,7 +36,7 @@ This directory is the canonical UI library for Home Cooked. The visual catalog l
 | Cookbook cover | `BookCoverArt` | Use the controlled cover palette from `lib/bookCovers`; never draw a one-off cover treatment. |
 | Cookbook icon | `CookbookIcon` | Choose from `cookbookIconOptions`; the larger `cookbookIconCatalog` also renders legacy values. |
 | Compact people display | `MemberAvatarStack` | Use for members, overflow, and an optional share action. |
-| Recipe memory | `RecipeStoryNote` | Use for a personal recipe story or memory, not general page copy. |
+| Recipe memory | `RecipeStoryNote` | Use as a static panel for a personal recipe story or memory. Preserves authored line breaks and supports optional credit. |
 | Product mark | `BrandLockup` | Use the default or `compact` size; both use the PNG artwork. Do not recreate the logo as text. |
 | Compact tab navigation | `BottomNav` | Use its five mutually exclusive active states as a single navigation object. |
 
