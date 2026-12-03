@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
@@ -10,18 +10,30 @@ import { Button, Input, Textarea, BookCoverArt } from "@/components/ui";
 import { BOOK_COVER_COLORS } from "@/lib/bookCovers";
 import { createBookSchema, type CreateBookInput } from "@/lib/validators/book";
 import { createBook } from "@/lib/actions/books";
+import { CookbookLimitDialog } from "./CookbookLimitDialog";
 
-export function CreateBookForm({ plan }: { plan: "free" | "plus" }) {
+const DRAFT_LIFETIME_MS = 2 * 60 * 60 * 1000;
+
+export function CreateBookForm({ plan, userId }: { plan: "free" | "plus"; userId: string }) {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitLocked, setSubmitLocked] = useState(false);
   const [creationToken] = useState(() => crypto.randomUUID());
+  const [showLimit, setShowLimit] = useState(false);
+  const submitButton = useRef<HTMLButtonElement>(null);
+  const closeLimit = useCallback(() => {
+    setShowLimit(false);
+    requestAnimationFrame(() => submitButton.current?.focus());
+  }, []);
+  const draftKey = `home-cooked:checkout-cookbook-draft:${userId}`;
 
   const {
     register,
     control,
     handleSubmit,
     setValue,
+    getValues,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<CreateBookInput>({
     resolver: zodResolver(createBookSchema),
@@ -34,6 +46,27 @@ export function CreateBookForm({ plan }: { plan: "free" | "plus" }) {
     },
   });
 
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(draftKey);
+      if (!saved) return;
+      sessionStorage.removeItem(draftKey);
+      const { values, expiresAt } = JSON.parse(saved);
+      const draft = createBookSchema.safeParse(values);
+      if (draft.success && typeof expiresAt === "number" && expiresAt > Date.now()) reset(draft.data);
+    } catch {
+      // The form remains usable when browser storage is unavailable or expired.
+    }
+  }, [draftKey, reset]);
+
+  function saveCheckoutDraft() {
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify({ values: getValues(), expiresAt: Date.now() + DRAFT_LIFETIME_MS }));
+    } catch {
+      // Checkout can still proceed when browser storage is disabled.
+    }
+  }
+
   const watchedTitle = useWatch({ control, name: "title" });
   const selectedStyle = useWatch({ control, name: "cover_style" });
   const sharingEnabled = useWatch({ control, name: "sharing_enabled" });
@@ -45,10 +78,14 @@ export function CreateBookForm({ plan }: { plan: "free" | "plus" }) {
     // Keep this token stable across retries. If the first request reached the
     // server but its response was lost, the retry can resolve to the same book.
     try {
-      const result = await createBook({ ...data, creation_token: creationToken });
+      const result = await createBook(data);
       if (!result.success) {
         setSubmitLocked(false);
-        setServerError(result.error);
+        if (result.code === "COOKBOOK_LIMIT_REACHED") {
+          setShowLimit(true);
+        } else {
+          setServerError(result.error);
+        }
         return;
       }
       router.push(`/app/books/${result.data.id}/recipes`);
@@ -56,7 +93,7 @@ export function CreateBookForm({ plan }: { plan: "free" | "plus" }) {
       setSubmitLocked(false);
       console.error("[CreateBookForm] createBook failed", error);
       setServerError(
-        "We couldn’t create that cookbook right now. Please try again. If it keeps happening, check that the billing migration is applied."
+        "We couldn’t create that cookbook right now. Please try again."
       );
     }
   }
@@ -191,9 +228,14 @@ export function CreateBookForm({ plan }: { plan: "free" | "plus" }) {
         </div>
       )}
 
-      <Button type="submit" variant="primary" fullWidth loading={isSubmitting || submitLocked}>
+      <Button ref={submitButton} type="submit" variant="primary" fullWidth loading={isSubmitting || submitLocked}>
         Create book
       </Button>
+      <CookbookLimitDialog
+        open={showLimit && !isSubmitting}
+        onClose={closeLimit}
+        beforeCheckout={saveCheckoutDraft}
+      />
     </form>
   );
 }

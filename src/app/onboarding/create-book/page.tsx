@@ -66,7 +66,7 @@ export default async function CreateBookPage() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-8">
         <div className="rounded-xl border border-line-soft bg-card p-5 sm:p-6">
-          <CreateBookForm plan={billing.plan} />
+          <CreateBookForm plan={billing.plan} userId={user.id} />
         </div>
 
         <aside>

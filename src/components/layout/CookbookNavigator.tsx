@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { clsx } from "clsx";
-import { ChevronRight, Library, Plus, X } from "lucide-react";
+import { ChevronRight, Library, X } from "lucide-react";
+import { NewCookbookButton } from "@/components/book/NewCookbookButton";
 import { BookCoverArt } from "@/components/ui";
 import { resolveCoverColor } from "@/lib/bookCovers";
 import { getCookbookNavData, setDefaultBook, type CookbookNavItem } from "@/lib/actions/books";
@@ -67,9 +68,10 @@ export function CookbookNavigator({
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape" && !document.querySelector('[role="dialog"][aria-modal="true"]')) setOpen(false);
     }
     function onClick(e: MouseEvent) {
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       const t = e.target as Node;
       if (triggerRef.current?.contains(t) || flyoutRef.current?.contains(t)) return;
       setOpen(false);
@@ -134,23 +136,9 @@ export function CookbookNavigator({
           );
         })}
 
-        {plan === "plus" || !hasOwnedBook ? (
-          <Link
-            href="/onboarding/create-book"
-            onClick={onNavigate}
-            className="mt-3 flex items-center justify-center gap-2 rounded-lg border border-dashed border-green-sage/55 bg-paper-warm/70 px-3 py-2.5 text-sm font-bold text-green-deep transition-[background-color,border-color,transform] duration-150 hover:-translate-y-px hover:border-green-sage hover:bg-green-pale"
-          >
-            <Plus size={15} /> {hasOwnedBook ? "New Cookbook" : "Create Your Cookbook"}
-          </Link>
-        ) : (
-          <Link
-            href="/pricing"
-            onClick={onNavigate}
-            className="mt-3 flex items-center justify-center gap-2 rounded-lg border border-dashed border-green-sage/55 bg-paper-warm/70 px-3 py-2.5 text-sm font-bold text-green-deep transition-[background-color,border-color,transform] duration-150 hover:-translate-y-px hover:border-green-sage hover:bg-green-pale"
-          >
-            <Plus size={15} /> Plus: Create Another Cookbook
-          </Link>
-        )}
+        <NewCookbookButton variant="secondary" className="mt-3 w-full" onNavigate={onNavigate}>
+          {hasOwnedBook ? "New Cookbook" : "Create Your Cookbook"}
+        </NewCookbookButton>
       </div>
     );
   }

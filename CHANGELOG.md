@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.9] - 2026-12-03
+
+### Fixes
+
+- HC-FB-005: Explain the cookbook limit in the bookshelf before offering Plus checkout. Keep cookbook form details available when checkout is canceled or the limit is reached while saving.
+
 ## [1.2.8] - 2026-12-03
 
 ### Updates

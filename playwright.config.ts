@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Anonymous smoke tests never send email, create users, or mutate backend data.
+// Browser tests use a local Supabase fixture and never touch real accounts.
 export default defineConfig({
   testDir: "./tests/browser",
   fullyParallel: true,
@@ -13,15 +13,22 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile-webkit", use: { ...devices["iPhone 13"] } },
   ],
-  webServer: {
+  webServer: [{
+    command: "node tests/browser/fixtures/cookbook-supabase.mjs",
+    url: "http://127.0.0.1:3102/health",
+    reuseExistingServer: false,
+  }, {
     command: "npm run start -- --hostname 127.0.0.1 --port 3100",
     url: "http://127.0.0.1:3100/sign-in",
     reuseExistingServer: false,
     timeout: 60_000,
     env: {
-      NEXT_PUBLIC_SUPABASE_URL: "https://smoke-fixture.supabase.co",
+      NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:3102",
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "smoke-anon-key",
       SUPABASE_SERVICE_ROLE_KEY: "smoke-server-key",
+      STRIPE_SECRET_KEY: "",
+      STRIPE_PLUS_ANNUAL_PRICE_ID: "",
+      RESEND_API_KEY: "",
     },
-  },
+  }],
 });

@@ -46,6 +46,7 @@ This directory is the canonical UI library for Home Cooked. The visual catalog l
 - Keep visible labels connected to controls. Use `aria-label` only when a visible label would be redundant.
 - Error copy must explain how to recover; never rely on color alone.
 - `Dialog` and `Drawer` manage focus, Escape, and scroll locking. Do not recreate those behaviors in feature code.
+- Use `Dialog`'s `ariaDescribedBy` to associate a short explanation in its body when it provides context for a decision.
 - Use `focus-visible` states already supplied by the system and maintain 44px-or-larger touch targets for standalone controls.
 
 ## AI implementation brief

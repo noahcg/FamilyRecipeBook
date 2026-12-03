@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   BookOpen,
   Check,
@@ -121,6 +121,7 @@ function Example({
 
 export function UiCatalog() {
   const [dialogMode, setDialogMode] = useState<"decision" | "utility" | null>(null);
+  const dialogDescriptionId = useId();
   const [drawerWithEyebrow, setDrawerWithEyebrow] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeNav, setActiveNav] = useState<"home" | "search" | "add" | "favorites" | "profile">("home");
@@ -580,8 +581,9 @@ export function UiCatalog() {
         onClose={() => setDialogMode(null)}
         title={dialogMode === "decision" ? "Remove this recipe?" : undefined}
         ariaLabel={dialogMode === "utility" ? "Recipe quick actions" : undefined}
+        ariaDescribedBy={dialogMode === "decision" ? dialogDescriptionId : undefined}
       >
-        <p className="text-sm leading-relaxed text-ink-muted">
+        <p id={dialogDescriptionId} className="text-sm leading-relaxed text-ink-muted">
           {dialogMode === "decision"
             ? "This is the confirmation pattern for a consequential action. Explain what will happen, then make the safe option easy to choose."
             : "This is the titleless utility dialog. Its accessible name is supplied with ariaLabel when the visible task content makes a heading redundant."}

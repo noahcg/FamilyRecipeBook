@@ -3,7 +3,7 @@ import { getUser } from "@/lib/auth";
 import { createServiceClient } from "@/lib/supabase/service";
 import { getStripe, getBillingAppUrl } from "@/lib/stripe";
 
-export async function POST() {
+export async function POST(request: Request) {
   try {
     const user = await getUser();
     if (!user) return NextResponse.json({ error: "Sign in to upgrade." }, { status: 401 });
@@ -50,6 +50,11 @@ export async function POST() {
       const { error: customerError } = await admin.from("billing_accounts").upsert({ user_id: user.id, stripe_customer_id: customerId }, { onConflict: "user_id" });
       if (customerError) throw new Error("Could not save billing customer mapping");
     }
+    const source = new URL(request.url).searchParams.get("source");
+    const fromDraft = source === "cookbook-draft";
+    const fromCookbookLimit = fromDraft || source === "cookbook-limit";
+    const draftParam = fromDraft ? "&draft=1" : "";
+    const appUrl = getBillingAppUrl();
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: customerId,
@@ -58,8 +63,8 @@ export async function POST() {
       billing_address_collection: "required",
       customer_update: { address: "auto" },
       allow_promotion_codes: true,
-      success_url: `${getBillingAppUrl()}/app?billing=processing`,
-      cancel_url: `${getBillingAppUrl()}/pricing?billing=canceled`,
+      success_url: `${appUrl}${fromCookbookLimit ? `/app/bookshelf?billing=processing${draftParam}` : "/app?billing=processing"}`,
+      cancel_url: `${appUrl}${fromCookbookLimit ? `/app/bookshelf?billing=canceled${draftParam}` : "/pricing?billing=canceled"}`,
       metadata: { home_cooked_user_id: user.id },
       subscription_data: { metadata: { home_cooked_user_id: user.id } },
     });

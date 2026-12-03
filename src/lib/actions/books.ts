@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { requireUser } from "@/lib/auth";
+import { getUser, requireUser } from "@/lib/auth";
 import { notifyAdminOfError } from "@/lib/admin-error";
 import { canManageBook } from "@/lib/permissions";
 import {
@@ -14,7 +14,31 @@ import {
   type UpdateBookInput,
 } from "@/lib/validators/book";
 import type { ActionResult, BookMember, BookPreview, BookRole, Profile, Recipe, RecipeBook } from "@/lib/types";
-import { assertCanCreateCookbook, EntitlementError, getBookRecipeAccess } from "@/lib/entitlements";
+import { assertCanCreateCookbook, COOKBOOK_LIMIT_MESSAGE, EntitlementError, getBookRecipeAccess } from "@/lib/entitlements";
+
+type CookbookCreationError = { success: false; error: string; code?: "COOKBOOK_LIMIT_REACHED" };
+
+const cookbookLimitError = {
+  success: false,
+  error: COOKBOOK_LIMIT_MESSAGE,
+  code: "COOKBOOK_LIMIT_REACHED",
+} as const;
+
+function isCookbookLimitError(error: unknown) {
+  return error instanceof EntitlementError && error.code === "COOKBOOK_LIMIT_REACHED";
+}
+
+export async function checkCookbookCreation(): Promise<{ success: true } | CookbookCreationError> {
+  const user = await getUser();
+  if (!user) return { success: false, error: "Sign in again to create a cookbook." };
+  try {
+    await assertCanCreateCookbook(user.id);
+    return { success: true };
+  } catch (error) {
+    if (isCookbookLimitError(error)) return cookbookLimitError;
+    return { success: false, error: "We couldn’t check whether you can create a cookbook. Please try again." };
+  }
+}
 
 interface BookPageMember extends BookMember {
   profile: Profile | null;
@@ -92,14 +116,8 @@ async function getSharingBlockers(
 
 export async function createBook(
   input: CreateBookInput
-): Promise<ActionResult<RecipeBook>> {
+): Promise<{ success: true; data: RecipeBook } | CookbookCreationError> {
   const user = await requireUser();
-  try {
-    await assertCanCreateCookbook(user.id);
-  } catch (error) {
-    if (error instanceof EntitlementError) return { success: false, error: error.message };
-    throw error;
-  }
   const parsed = createBookSchema.safeParse(input);
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0].message };
@@ -109,6 +127,26 @@ export async function createBook(
   // into book_members without being blocked by RLS. Auth is enforced above
   // via requireUser() and owner_id is explicitly set to user.id.
   const admin = createServiceClient();
+  const findPreviousCreate = async () => {
+    const { data } = await admin
+      .from("recipe_books")
+      .select()
+      .eq("owner_id", user.id)
+      .eq("creation_token", parsed.data.creation_token)
+      .maybeSingle();
+    return data;
+  };
+  const finish = (book: RecipeBook) => {
+    revalidatePath("/app");
+    return { success: true, data: book } as const;
+  };
+  try {
+    await assertCanCreateCookbook(user.id);
+  } catch (error) {
+    if (!isCookbookLimitError(error)) throw error;
+    const existing = await findPreviousCreate();
+    return existing ? finish(existing) : cookbookLimitError;
+  }
   const createPayload = {
     ...parsed.data,
     sharing_enabled: parsed.data.sharing_enabled ?? false,
@@ -134,17 +172,11 @@ export async function createBook(
 
   // A client retry can happen after the insert succeeded but before the
   // response reached the browser. Resolve that retry to the original book.
-  if (error?.code === "23505") {
-    const existing = await admin
-      .from("recipe_books")
-      .select()
-      .eq("owner_id", user.id)
-      .eq("creation_token", parsed.data.creation_token)
-      .maybeSingle();
-    if (existing.data) {
-      book = existing.data;
-      error = null;
-    }
+  const reachedLimit = error?.code === "P0001" && error.message === "COOKBOOK_LIMIT_REACHED";
+  if (reachedLimit || error?.code === "23505") {
+    const existing = await findPreviousCreate();
+    if (existing) return finish(existing);
+    if (reachedLimit) return cookbookLimitError;
   }
 
   if (error || !book) {
@@ -154,8 +186,7 @@ export async function createBook(
     return { success: false, error: error?.message ?? "Could not create book" };
   }
 
-  revalidatePath("/app");
-  return { success: true, data: book };
+  return finish(book);
 }
 
 export async function setDefaultBook(bookId: string): Promise<ActionResult> {

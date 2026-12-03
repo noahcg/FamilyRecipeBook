@@ -2,26 +2,19 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Library, Plus, Search } from "lucide-react";
+import { Library, Search } from "lucide-react";
 import { BookCoverArt, Button, CookbookIcon, EmptyState, Input } from "@/components/ui";
-import { useAccount } from "@/lib/context/AccountContext";
 import type { CookbookNavItem } from "@/lib/actions/books";
 import { resolveCoverColor } from "@/lib/bookCovers";
 import type { OfficialCollectionLibraryItem } from "@/lib/officialCollections";
+import { NewCookbookButton } from "./NewCookbookButton";
 
 interface BookshelfPageProps {
   books: CookbookNavItem[];
   collections?: OfficialCollectionLibraryItem[];
 }
 
-function createHref(plan: "free" | "plus", books: CookbookNavItem[]) {
-  return plan === "plus" || !books.some((book) => book.isOwned)
-    ? "/onboarding/create-book"
-    : "/pricing";
-}
-
 export function BookshelfPage({ books, collections = [] }: BookshelfPageProps) {
-  const { plan } = useAccount();
   const [query, setQuery] = useState("");
   const [columns, setColumns] = useState(1);
 
@@ -45,8 +38,6 @@ export function BookshelfPage({ books, collections = [] }: BookshelfPageProps) {
     [shelfBooks, normalizedQuery]
   );
   const totalRecipes = shelfBooks.reduce((total, book) => total + book.recipeCount, 0);
-  const newCookbookHref = createHref(plan, books);
-  const newCookbookLabel = "New Cookbook";
   const shelfRows = useMemo(
     () => Array.from({ length: Math.ceil(visibleBooks.length / columns) }, (_, index) => visibleBooks.slice(index * columns, index * columns + columns)),
     [columns, visibleBooks]
@@ -80,11 +71,9 @@ export function BookshelfPage({ books, collections = [] }: BookshelfPageProps) {
               className="h-12 min-w-0 sm:w-[260px]"
               rightElement={<Search size={18} className="text-ink-soft" aria-hidden="true" />}
             />
-            <Link href={newCookbookHref} className="shrink-0 sm:self-end">
-              <Button type="button" className="w-full sm:w-auto">
-                <Plus size={18} aria-hidden="true" /> {newCookbookLabel}
-              </Button>
-            </Link>
+            <div className="shrink-0 sm:self-end">
+              <NewCookbookButton className="w-full sm:w-auto" />
+            </div>
           </div>
         </div>
       </header>
@@ -95,11 +84,7 @@ export function BookshelfPage({ books, collections = [] }: BookshelfPageProps) {
             icon={<Library size={28} strokeWidth={1.5} className="text-green-sage" aria-hidden="true" />}
             title="Your bookshelf is waiting for its first cookbook."
             description="Start a collection for the recipes and stories your family returns to most."
-            action={
-              <Link href={newCookbookHref}>
-                <Button type="button"><Plus size={17} aria-hidden="true" /> {newCookbookLabel}</Button>
-              </Link>
-            }
+            action={<NewCookbookButton />}
             className="min-h-[320px]"
           />
         ) : visibleBooks.length === 0 ? (
