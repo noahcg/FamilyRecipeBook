@@ -140,7 +140,7 @@ export default function RecipesPage({ params }: Props) {
   const searchParams = useSearchParams();
   const filterParam = searchParams.get("filter");
   const activeFilter: PracticalFilter | null = isPracticalFilter(filterParam) ? filterParam : null;
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
   const [recipes, setRecipes] = useState<RecipeListItem[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
   const [memberCount, setMemberCount] = useState(0);
@@ -150,6 +150,7 @@ export default function RecipesPage({ params }: Props) {
   const [canInvite, setCanInvite] = useState(false);
   const [recipeAllowance, setRecipeAllowance] = useState<RecipeAllowanceRow | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [isContentsOpen, setIsContentsOpen] = useState(false);
 
   useEffect(() => {
@@ -176,6 +177,15 @@ export default function RecipesPage({ params }: Props) {
         supabase.rpc("get_book_recipe_allowance", { target_book_id: bookId }).maybeSingle(),
         supabase.from("recipe_books").select("description").eq("id", bookId).maybeSingle(),
       ]);
+      if (!active) return;
+      if (bookRes.error) throw bookRes.error;
+      if (!bookRes.data) {
+        router.replace("/app/bookshelf");
+        return;
+      }
+      if (recipesRes.error) throw recipesRes.error;
+      if (allowanceRes.error) throw allowanceRes.error;
+
       let favoriteRows: FavoriteRow[] = [];
 
       const user = userRes.data.user;
@@ -212,21 +222,13 @@ export default function RecipesPage({ params }: Props) {
     }
 
     loadRecipes().catch(() => {
-      if (active) {
-        setMemberCount(0);
-        setBookDescription(null);
-        setUserRole(null);
-        setCanEffectivelyContribute(false);
-        setCanInvite(false);
-        setRecipeAllowance(null);
-        setLoading(false);
-      }
+      if (active) setLoadFailed(true);
     });
 
     return () => {
       active = false;
     };
-  }, [bookId]);
+  }, [bookId, router]);
 
   const filtered = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -310,18 +312,25 @@ export default function RecipesPage({ params }: Props) {
     }
   }
 
+  function recipeHref(recipeId: string, hash = "") {
+    const path = `/app/books/${bookId}/recipes`;
+    const params = new URLSearchParams();
+    if (activeFilter) params.set("filter", activeFilter);
+    if (query.trim()) params.set("q", query);
+    const returnTo = `${path}${params.size ? `?${params}` : ""}${hash}`;
+
+    return `${path}/${recipeId}?returnTo=${encodeURIComponent(returnTo)}`;
+  }
+
   function handleRecipeOpen(event: MouseEvent<HTMLAnchorElement>, recipeId: string) {
-    // Preserve normal browser behavior for a new tab/window, but make the
-    // ordinary click carry an explicit return destination. This avoids relying
-    // on App Router restoration of a hash-only history update.
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const hash = window.location.hash;
+    if (!hash || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
     event.preventDefault();
-    const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    router.push(
-      `/app/books/${bookId}/recipes/${recipeId}?returnTo=${encodeURIComponent(returnTo)}`
-    );
+    router.push(recipeHref(recipeId, hash));
   }
+
+  if (loadFailed) throw new Error("Could not load cookbook recipes.");
 
   return (
     <AppShell
@@ -497,7 +506,7 @@ export default function RecipesPage({ params }: Props) {
             }
           />
         ) : (
-          <ChapterListing chapters={listingChapters} recipeHref={(id) => `/app/books/${bookId}/recipes/${id}`} onRecipeOpen={handleRecipeOpen} onChapterSelect={handleChapterIndexClick} />
+          <ChapterListing chapters={listingChapters} recipeHref={recipeHref} onRecipeOpen={handleRecipeOpen} onChapterSelect={handleChapterIndexClick} />
         )}
       </div>
     </AppShell>

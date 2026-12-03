@@ -10,10 +10,28 @@ import { getAdjacentRecipes } from "@/lib/chapterContents";
 
 interface Props {
   params: Promise<{ bookId: string; recipeId: string }>;
+  searchParams: Promise<{ returnTo?: string | string[] }>;
 }
 
-export default async function RecipeDetailPage({ params }: Props) {
+function cookbookReturnPath(bookId: string, returnTo: string | string[] | undefined) {
+  const path = `/app/books/${bookId}/recipes`;
+  if (typeof returnTo !== "string" || !returnTo.startsWith(path)) return path;
+
+  const url = new URL(returnTo, "https://homecooked.invalid");
+  if (url.pathname !== path) return path;
+
+  const query = new URLSearchParams();
+  for (const name of ["filter", "q"]) {
+    const value = url.searchParams.get(name);
+    if (value) query.set(name, value);
+  }
+  const hash = /^#chapter-[a-z0-9-]+$/.test(url.hash) ? url.hash : "";
+  return `${path}${query.size ? `?${query}` : ""}${hash}`;
+}
+
+export default async function RecipeDetailPage({ params, searchParams }: Props) {
   const { bookId, recipeId } = await params;
+  const { returnTo } = await searchParams;
   const user = await requireUser();
 
   const [recipe, supabase] = await Promise.all([
@@ -59,6 +77,7 @@ export default async function RecipeDetailPage({ params }: Props) {
         key={recipe.id}
         recipe={recipe}
         bookId={bookId}
+        deleteReturnPath={cookbookReturnPath(bookId, returnTo)}
         userRole={userRole as import("@/lib/types").BookRole | null}
         userId={user.id}
         userReactions={userReactions}

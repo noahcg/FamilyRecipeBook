@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.10] - 2026-12-03
+
+### Fixes
+
+- HC-FB-006: Return to the same cookbook's recipe list after deletion, keep the active search and filter, and show deletion errors in the confirmation dialog.
+
 ## [1.2.9] - 2026-12-03
 
 ### Fixes
