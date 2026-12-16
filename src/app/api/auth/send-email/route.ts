@@ -39,6 +39,18 @@ function buildConfirmationUrl(
   type: string,
   redirectTo: string
 ) {
+  const nativeCallback = "com.tryhomecooked.ios://auth/callback";
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (redirectTo === nativeCallback && supabaseUrl && (type === "signup" || type === "magiclink")) {
+    const verification = new URL("/auth/v1/verify", supabaseUrl);
+    verification.search = new URLSearchParams({
+      token: tokenHash,
+      type,
+      redirect_to: nativeCallback,
+    }).toString();
+    return verification.toString();
+  }
+
   const params = new URLSearchParams({ token_hash: tokenHash, type });
   if (redirectTo) params.set("redirect_to", redirectTo);
   return `${siteUrl.replace(/\/$/, "")}/auth/confirm?${params.toString()}`;
