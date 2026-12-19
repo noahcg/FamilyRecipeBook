@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.15] - 2026-12-19
+
+### Updates
+
+- HC-19: Route existing account-level and cookbook-specific saved-recipe links to the installed iOS app, including direct saved-recipe viewing.
+
 ## [1.2.14] - 2026-12-19
 
 ### Updates
