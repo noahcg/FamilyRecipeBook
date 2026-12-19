@@ -26,6 +26,26 @@
           },
           {
             "/": "/collections/*"
+          },
+          {
+            "/": "/app/offline/*/*",
+            "exclude": true
+          },
+          {
+            "/": "/app/offline"
+          },
+          {
+            "/": "/app/offline/*"
+          },
+          {
+            "/": "/app/books/*/offline/*/*",
+            "exclude": true
+          },
+          {
+            "/": "/app/books/*/offline"
+          },
+          {
+            "/": "/app/books/*/offline/*"
           }
         ]
       }
