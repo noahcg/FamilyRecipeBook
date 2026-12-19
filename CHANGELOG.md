@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.11] - 2026-12-19
+
+### Updates
+
+- HC-17: Publish the iOS association for cookbook invitation links. Installed Home Cooked iOS apps can handle invitation links while web fallback remains available.
+
 ## [1.2.10] - 2026-12-03
 
 ### Fixes

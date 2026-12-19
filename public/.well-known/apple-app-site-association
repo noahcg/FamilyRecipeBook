@@ -1,0 +1,27 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "GKD74VA8U8.com.tryhomecooked.ios"
+        ],
+        "components": [
+          {
+            "/": "/invite/link/*/*",
+            "exclude": true
+          },
+          {
+            "/": "/invite/link/*"
+          },
+          {
+            "/": "/invite/*/*",
+            "exclude": true
+          },
+          {
+            "/": "/invite/*"
+          }
+        ]
+      }
+    ]
+  }
+}
