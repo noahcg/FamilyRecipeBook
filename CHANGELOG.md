@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.13] - 2026-12-19
+
+### Updates
+
+- HC-18: Share grocery recipe quantity merging and nearby store search with authenticated Home Cooked iOS Plus accounts.
+
 ## [1.2.12] - 2026-12-19
 
 ### Updates
