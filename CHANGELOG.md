@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.14] - 2026-12-19
+
+### Updates
+
+- HC-19: Support iOS universal links to public collection previews and authorize native collection photo requests using the same subscription access checks as the web app.
+
 ## [1.2.13] - 2026-12-19
 
 ### Updates
