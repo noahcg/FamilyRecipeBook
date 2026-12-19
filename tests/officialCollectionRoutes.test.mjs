@@ -107,20 +107,21 @@ const photoUrl = "https://collection-tests.supabase.co/storage/v1/object/public/
 function imageHarness({ user = { id: readerId }, authError = null, photo = photoUrl, rpcError = null, type = "image/webp", downloadError = null } = {}) {
   const calls = [];
   const client = {
-    auth: { getUser: async () => { calls.push({ type: "auth" }); return { data: { user }, error: authError }; } },
+    auth: { getUser: async (token) => { calls.push({ type: "auth", token }); return { data: { user }, error: authError }; } },
     rpc: async (name, args) => { calls.push({ type: "rpc", name, args }); return { data: photo, error: rpcError }; },
   };
   const route = load(photoSource, {
     zod: { z }, "@/lib/media": media,
+    "@supabase/supabase-js": { createClient: (_url, _key, options) => { calls.push({ type: "bearerClient", options }); return client; } },
     "@/lib/supabase/server": { createClient: async () => { calls.push({ type: "client" }); return client; } },
     "@/lib/supabase/service": { createServiceClient: () => { calls.push({ type: "service" }); return { storage: { from(bucket) { calls.push({ bucket }); return { download: async (path) => { calls.push({ path }); return { data: downloadError ? null : new Blob(["image bytes"], { type }), error: downloadError }; } }; } } }; } },
   });
-  const get = (ids = { collectionId, recipeId }) => route.GET(new Request(`https://example.com/api/collections/${ids.collectionId}/images/${ids.recipeId}?path=arbitrary-secret`), { params: Promise.resolve(ids) });
+  const get = (ids = { collectionId, recipeId }, headers = {}) => route.GET(new Request(`https://example.com/api/collections/${ids.collectionId}/images/${ids.recipeId}?path=arbitrary-secret`, { headers }), { params: Promise.resolve(ids) });
   return { get, calls };
 }
 const safeHeaders = (response) => {
   assert.match(response.headers.get("cache-control"), /private.*no-store/);
-  assert.equal(response.headers.get("vary"), "Cookie");
+  assert.equal(response.headers.get("vary"), "Cookie, Authorization");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
 };
 
@@ -157,6 +158,24 @@ test("collection images use only the exact authorized project recipe-image ident
     assert.equal(denied.status, 404);
     safeHeaders(denied);
   }
+});
+
+test("native collection image authorization validates bearer credentials and uses reader-scoped RPC before privileged download", async () => {
+  const ids = { collectionId, recipeId };
+  const headers = { Authorization: "Bearer synthetic-reader-token" };
+  const allowed = imageHarness();
+  assert.equal((await allowed.get(ids, headers)).status, 200);
+  assert.equal(allowed.calls.find((call) => call.type === "bearerClient").options.global.headers.Authorization, headers.Authorization);
+  assert.equal(allowed.calls.find((call) => call.type === "auth").token, "synthetic-reader-token");
+  assert.equal(allowed.calls.some((call) => call.type === "client"), false);
+  for (const options of [{ authError: { message: "expired" } }, { rpcError: { code: "42501" } }]) {
+    const rejected = imageHarness(options);
+    assert.equal((await rejected.get(ids, headers)).status, 404);
+    assert.equal(rejected.calls.some((call) => call.type === "service"), false);
+  }
+  const malformed = imageHarness();
+  assert.equal((await malformed.get(ids, { Authorization: "invalid" })).status, 404);
+  assert.deepEqual(malformed.calls, []);
 });
 
 test("installed service worker leaves collection image requests on the network instead of serving or saving cached bytes", async () => {

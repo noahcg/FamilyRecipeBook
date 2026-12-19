@@ -19,6 +19,13 @@
           },
           {
             "/": "/invite/*"
+          },
+          {
+            "/": "/collections/*/*",
+            "exclude": true
+          },
+          {
+            "/": "/collections/*"
           }
         ]
       }
