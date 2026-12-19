@@ -126,18 +126,14 @@ test("suggestions respect authentication, recipe visibility and edit permissions
 test("pantry drafts exclude the generated description unless the author opts in", async () => {
   const writes = [];
   const { saveRecipeIdea } = await load("../src/lib/actions/aiRecipes.ts", {
-    "@/lib/ai/cloudflare": {},
-    "@/lib/ai/external": {},
-    "@/lib/ai/modelRegistry": {},
-    "@/lib/ai/throttle": {},
-    "@/lib/ai/prompts": prompts,
-    "@/lib/metricUnits": {},
-    "@/lib/ai/recipeContract": await load("../src/lib/ai/recipeContract.ts"),
+    "@/lib/ai/recipeIdeaSchema": await load("../src/lib/ai/recipeIdeaSchema.ts", {
+      "@/lib/ai/recipeContract": await load("../src/lib/ai/recipeContract.ts"),
+    }),
+    "@/lib/ai/recipeIdeas": {},
     "@/lib/actions/recipes": { createRecipe: async (_, recipe) => writes.push(recipe) },
     "@/lib/actions/pexels": { selectRecipeImage: async () => null },
     "@/lib/auth": {},
     "@/lib/supabase/server": {},
-    "@/lib/entitlements": {},
   });
   const idea = {
     title: "Tomato sauce",

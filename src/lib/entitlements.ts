@@ -1,4 +1,5 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -77,8 +78,8 @@ export function tierForBillingRecord(data: BillingRecord | null): BillingTier {
   return planForStatus(data.status ?? data.plan);
 }
 
-export async function getEffectiveEntitlements(userId: string): Promise<BillingStatus & { maxCookbooks: number | null; maxRecipes: number | null; maxAiIdeasPerPeriod: number }> {
-  const supabase = await createClient();
+export async function getEffectiveEntitlements(userId: string, client?: SupabaseClient): Promise<BillingStatus & { maxCookbooks: number | null; maxRecipes: number | null; maxAiIdeasPerPeriod: number }> {
+  const supabase = client ?? await createClient();
   const { data } = await supabase.from("billing_accounts").select("plan,status,current_period_end,cancel_at_period_end,stripe_customer_id,stripe_subscription_id,refunded_subscription_id,refunded_at,grandfathered_plus,grandfathered_at").eq("user_id", userId).maybeSingle();
   if (!data) throw new Error("Billing state could not be loaded.");
   const refunded = Boolean(data.refunded_subscription_id && data.refunded_subscription_id === data.stripe_subscription_id);
@@ -184,8 +185,8 @@ export async function getAiAllowance(userId: string) {
   return { limit: entitlements.maxAiIdeasPerPeriod, used: data?.quantity_used ?? 0, remaining: Math.max(entitlements.maxAiIdeasPerPeriod - (data?.quantity_used ?? 0), 0) };
 }
 
-export async function consumeAiAllowance(userId: string, quantity = 1) {
-  const entitlements = await getEffectiveEntitlements(userId);
+export async function consumeAiAllowance(userId: string, quantity = 1, client?: SupabaseClient) {
+  const entitlements = await getEffectiveEntitlements(userId, client);
   // The allowance limit is trusted server configuration, never a client RPC argument.
   const supabase = createServiceClient();
   const { data, error } = await supabase.rpc("consume_ai_allowance", { target_user_id: userId, target_period_start: currentPeriodStart(), allowance_limit: entitlements.maxAiIdeasPerPeriod, amount: quantity }).single();
