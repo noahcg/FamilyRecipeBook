@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.12] - 2026-12-19
+
+### Updates
+
+- HC-18: Make the existing recipe ideas generator available to authenticated Home Cooked iOS users using the same validation, cookbook permissions, provider settings, and account allowances.
+
 ## [1.2.11] - 2026-12-19
 
 ### Updates
