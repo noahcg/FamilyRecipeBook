@@ -26,6 +26,10 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+        # Next.js inlines NEXT_PUBLIC variables at build time. Use the same
+        # local fake backend the browser tests start to avoid live requests.
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:3102
       - run: npx playwright install --with-deps chromium webkit
       - run: npx playwright test
       - uses: actions/upload-artifact@v4
