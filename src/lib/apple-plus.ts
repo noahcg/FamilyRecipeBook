@@ -12,7 +12,12 @@ export function appleBillingConfigured(): boolean {
 }
 
 export function allowedEnvironment(environment: Environment, userId?: string) {
-  if (process.env.APPLE_IAP_ENVIRONMENT === "Sandbox") return environment === Environment.SANDBOX;
+  if (process.env.APPLE_IAP_ENVIRONMENT === "Sandbox") {
+    // The staging project is isolated from production accounts. A preview must
+    // never accept arbitrary sandbox transactions against production Supabase.
+    return process.env.NEXT_PUBLIC_SUPABASE_URL === "https://okaxpzuypmlfnmzjvpfm.supabase.co"
+      && environment === Environment.SANDBOX;
+  }
   if (environment === Environment.PRODUCTION) return true;
   return environment === Environment.SANDBOX && Boolean(userId &&
     (process.env.APPLE_IAP_SANDBOX_USER_IDS ?? "").split(",").map(id => id.trim().toLowerCase()).includes(userId.toLowerCase()));
