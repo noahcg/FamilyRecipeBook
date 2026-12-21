@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, BookOpen, Crown, Database, ScrollText, Search, UserRoundCheck, Users } from "lucide-react";
 import { requireAdmin } from "@/lib/admin";
-import { tierForBillingRecord } from "@/lib/entitlements";
+import { billingAccessSources, tierForBillingRecord } from "@/lib/entitlements";
 import { createServiceClient } from "@/lib/supabase/service";
 import { PushSubscriptionToggle } from "@/components/admin/PushSubscriptionToggle";
 import { AdminShareProfiles } from "./AdminShareProfiles";
@@ -188,7 +188,7 @@ export default async function AdminPage({
   const entitlementRows: AdminEntitlementRow[] = profileRows.map((profile) => {
     const billing = billingByUser.get(profile.id);
     const tier = tierForBillingRecord(billing ?? null);
-    return { id: profile.id, name: profile.full_name ?? "Unnamed profile", email: emailById.get(profile.id) ?? null, tier, launchSignupNumber: firstSignupIds.get(profile.id) ?? null };
+    return { id: profile.id, name: profile.full_name ?? "Unnamed profile", email: emailById.get(profile.id) ?? null, tier, accessSources: billingAccessSources(billing ?? null), launchSignupNumber: firstSignupIds.get(profile.id) ?? null };
   });
   const shareCookbooks = (allCookbooks ?? [])
     .map((row) => {

@@ -7,6 +7,7 @@ import { isAdminEmail } from "@/lib/admin";
 import { UserAccountControls } from "@/components/admin/UserAccountControls";
 import { BillingRefundControls } from "@/components/admin/BillingRefundControls";
 import { getRefundPreview, type RefundPreview } from "@/lib/billingRefund";
+import { applePlusActive, billingAccessSources, tierForBillingRecord } from "@/lib/entitlements";
 import { getAccountDeletionImpact } from "@/lib/actions/admin";
 
 interface Props {
@@ -101,9 +102,17 @@ export default async function AdminUserDetailPage({ params }: Props) {
         .order("created_at", { ascending: false })
     : { data: [] };
 
-  const { data: billingAccount } = await admin.from("billing_accounts")
-    .select("plan,stripe_customer_id,stripe_subscription_id,status,grandfathered_plus")
+  const { data: billingAccount, error: billingAccountError } = await admin.from("billing_accounts")
+    .select("plan,stripe_customer_id,stripe_subscription_id,status,grandfathered_plus,refunded_subscription_id,cancel_at_period_end,current_period_end,apple_plus_status,apple_plus_expires_at,apple_plus_auto_renew")
     .eq("user_id", id).maybeSingle();
+  const { data: appleSubscriptions, error: appleError } = await admin.from("apple_plus_subscriptions")
+    .select("environment,original_transaction_id,status,expires_at,auto_renew,observed_at")
+    .eq("user_id", id).order("observed_at", { ascending: false });
+  const accessSources = billingAccessSources(billingAccount);
+  const tier = tierForBillingRecord(billingAccount);
+  const appleStatus: Record<number, string> = {
+    1: "Active", 2: "Expired", 3: "Billing retry", 4: "Grace period", 5: "Revoked",
+  };
   const { data: completedRefund } = billingAccount?.stripe_subscription_id
     ? await admin.from("billing_refunds").select("refund_id,created_at").eq("subscription_id", billingAccount.stripe_subscription_id).maybeSingle()
     : { data: null };
@@ -212,7 +221,34 @@ export default async function AdminUserDetailPage({ params }: Props) {
           </div>
         </section>
 
-        <BillingRefundControls userId={id} preview={refundPreview} status={billingAccount?.status ?? "free"} plan={billingAccount?.plan ?? "free"} error={refundPreviewError} completedRefund={Boolean(completedRefund)} />
+        <section className="recipe-card mt-6 p-5">
+          <h2 className="text-base font-black text-ink">Plan &amp; billing</h2>
+          <p className="mt-2 text-sm text-ink-muted">
+            Effective access: {billingAccountError ? "Unavailable" : tier === "grandfathered" ? "Lifetime Plus" : tier === "plus" ? "Plus" : "Free"}
+            {accessSources.length > 0 ? ` · ${accessSources.join(" · ")}` : ""}
+          </p>
+          <h3 className="mt-4 text-sm font-bold text-ink">Apple App Store</h3>
+          {appleError ? <p className="mt-2 text-sm text-danger">Apple subscription details could not be loaded.</p> :
+            (appleSubscriptions ?? []).length ? (
+              <>
+                <div className="mt-2 divide-y divide-line-soft">
+                  {(appleSubscriptions ?? []).map((subscription) => (
+                    <dl key={`${subscription.environment}:${subscription.original_transaction_id}`} className="grid gap-2 py-3 text-sm sm:grid-cols-2">
+                      <div><dt className="font-bold">Status</dt><dd>{appleStatus[subscription.status] ?? "Unknown"} · {subscription.environment}</dd></div>
+                      <div><dt className="font-bold">Paid through / expiry</dt><dd>{formatDate(subscription.expires_at)}</dd></div>
+                      <div><dt className="font-bold">Renewal</dt><dd>{subscription.auto_renew ? "Scheduled to renew" : "Renewal off"}</dd></div>
+                      <div><dt className="font-bold">Last verified</dt><dd>{formatDate(subscription.observed_at)}</dd></div>
+                    </dl>
+                  ))}
+                </div>
+                <p className="mt-3 text-sm text-ink-muted">Apple manages charges, renewal changes, and refunds for App Store purchases. Customers can manage subscriptions in their Apple Account and request eligible refunds from{" "}<a className="font-bold text-green-deep underline" href="https://reportaproblem.apple.com/">Apple’s Report a Problem</a>. To recover access, ask the customer to use Restore purchases in Home Cooked Settings.</p>
+              </>
+            ) : <p className="mt-2 text-sm text-ink-muted">No Apple App Store subscription is recorded.</p>}
+        </section>
+
+        {(billingAccount?.stripe_customer_id || billingAccount?.stripe_subscription_id) && (
+          <BillingRefundControls userId={id} preview={refundPreview} status={billingAccount?.status ?? "free"} plan={billingAccount?.plan ?? "free"} error={refundPreviewError} completedRefund={Boolean(completedRefund)} retainsAppleAccess={applePlusActive(billingAccount)} />
+        )}
 
         <section className="mt-6">
           <UserAccountControls

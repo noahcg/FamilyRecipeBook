@@ -40,6 +40,7 @@ function FeatureCopy({
 }
 
 export default function LandingPage() {
+  const appStoreLive = process.env.HOME_COOKED_APP_STORE_LIVE === "true";
   return (
     <div className="landing-page relative app-paper-bg paper-texture min-h-screen overflow-hidden text-ink">
       <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[420px] sm:h-[640px] xl:h-[820px]">
@@ -122,15 +123,34 @@ export default function LandingPage() {
                 </div>
               </dl>
 
-              <Link
-                href="/sign-in"
-                className="mt-7 inline-flex min-h-13 w-full items-center justify-center gap-3 rounded-full bg-green-forest-dark px-4 text-center text-base font-extrabold text-ink-inverse shadow-[var(--shadow-card)] transition hover:bg-green-deep sm:mt-8 sm:w-auto sm:px-6"
-              >
-                <BookOpen aria-hidden="true" size={18} strokeWidth={2} className="shrink-0" />
-                Start your free cookbook
-              </Link>
+              <div className="mt-7 flex flex-col items-start gap-4 sm:mt-8 lg:flex-row lg:items-center lg:gap-6">
+                <Link
+                  href="/sign-in"
+                  className="inline-flex min-h-13 w-full shrink-0 items-center justify-center gap-3 rounded-full bg-green-forest-dark px-4 text-center text-base font-extrabold text-ink-inverse shadow-[var(--shadow-card)] transition hover:bg-green-deep sm:w-auto sm:px-6"
+                >
+                  <BookOpen aria-hidden="true" size={18} strokeWidth={2} className="shrink-0" />
+                  Start your free cookbook
+                </Link>
 
-              <dl aria-label="Free and Plus" className="mt-20 grid max-w-md gap-2 text-[0.8125rem] leading-[1.4] text-ink-muted sm:hidden">
+                {appStoreLive && (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <p className="max-w-[20ch] text-sm font-semibold text-green-deep">
+                      Now available on the App Store.
+                    </p>
+                    <Link href="https://apps.apple.com/app/id6846442669" aria-label="Download Home Cooked on the App Store">
+                      <Image
+                        src="/images/download-on-the-app-store.svg"
+                        alt="Download on the App Store"
+                        width={144}
+                        height={48}
+                        unoptimized
+                      />
+                    </Link>
+                  </div>
+                )}
+              </div>
+
+              <dl aria-label="Free and Plus" className={`${appStoreLive ? "mt-10" : "mt-20"} grid max-w-md gap-2 text-[0.8125rem] leading-[1.4] text-ink-muted sm:hidden`}>
                 <div className="grid grid-cols-[2rem_1fr] gap-2">
                   <dt className="font-extrabold text-green-deep">Free</dt>
                   <dd>You add recipes. Family can read and leave notes.</dd>

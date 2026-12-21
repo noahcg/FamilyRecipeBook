@@ -214,6 +214,11 @@ test("all server entitlement readers treat a refunded subscription as Free", asy
   assert.equal(exports.tierForBillingRecord(record), "free");
   const apple = { apple_plus_status: 1, apple_plus_expires_at: "2099-01-01T00:00:00Z" };
   assert.equal(exports.tierForBillingRecord({ ...record, ...apple }), "plus");
+  assert.deepEqual(exports.billingAccessSources(record), []);
+  assert.deepEqual(exports.billingAccessSources({ ...record, ...apple }), ["Apple App Store"]);
+  assert.deepEqual(exports.billingAccessSources({ ...record, ...apple, stripe_subscription_id: "sub_new" }), ["Apple App Store", "Stripe"]);
+  assert.deepEqual(exports.billingAccessSources({ ...record, ...apple, grandfathered_plus: true }), ["Lifetime Plus", "Apple App Store"]);
+  assert.deepEqual(exports.billingAccessSources({ ...record, ...apple, apple_plus_status: 2 }), []);
   assert.equal(exports.tierForBillingRecord({ ...record, ...apple, apple_plus_status: 5 }), "free");
   assert.equal(exports.tierForBillingRecord({ ...record, ...apple, apple_plus_expires_at: "2020-01-01T00:00:00Z" }), "free");
   assert.equal(exports.tierForBillingRecord({ ...record, ...apple, apple_plus_status: 4 }), "plus");

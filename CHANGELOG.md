@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.2] - 2026-12-21
+
+### Updates
+
+- HC-20: Surface Apple subscription access, renewal, expiry, and verification status in the shared admin and expose a bearer-authenticated native admin-access check.
+- HC-22: Prepare the public homepage App Store callout, gated until the app is available for download.
+
 ## [1.3.1] - 2026-12-21
 
 ### Updates

@@ -92,6 +92,17 @@ export function tierForBillingRecord(data: BillingRecord | null): BillingTier {
   return planForStatus(data.status ?? data.plan);
 }
 
+export function billingAccessSources(data: BillingRecord | null): string[] {
+  if (!data) return [];
+  const sources: string[] = [];
+  if (data.grandfathered_plus) sources.push("Lifetime Plus");
+  if (applePlusActive(data)) sources.push("Apple App Store");
+  if (tierForBillingRecord({ ...data, grandfathered_plus: false, apple_plus_status: null }) === "plus") {
+    sources.push("Stripe");
+  }
+  return sources;
+}
+
 export async function getEffectiveEntitlements(userId: string, client?: SupabaseClient): Promise<BillingStatus & { maxCookbooks: number | null; maxRecipes: number | null; maxAiIdeasPerPeriod: number }> {
   const supabase = client ?? await createClient();
   const { data } = await supabase.from("billing_accounts").select("plan,status,current_period_end,cancel_at_period_end,stripe_customer_id,stripe_subscription_id,refunded_subscription_id,refunded_at,grandfathered_plus,grandfathered_at,apple_plus_status,apple_plus_expires_at,apple_plus_auto_renew").eq("user_id", userId).maybeSingle();
