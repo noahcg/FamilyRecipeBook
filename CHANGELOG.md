@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.0] - 2026-12-21
+
+### Updates
+
+- HC-11: Add independently verified Apple annual Plus subscriptions, keeping Stripe and lifetime access intact and syncing effective entitlement across the web and iOS.
+
 ## [1.2.15] - 2026-12-19
 
 ### Updates

@@ -11,7 +11,7 @@ export function BillingCard({ billing }: { billing: BillingStatus }) {
         ? `Renewal canceled. Plus access through ${billing.current_period_end ? new Date(billing.current_period_end).toLocaleDateString() : "the current paid period"}.`
         : `Renews annually${billing.current_period_end ? ` on ${new Date(billing.current_period_end).toLocaleDateString()}` : ""}.`
         : billing.refunded_at ? "Your Plus payment was refunded and Plus access has ended. Your saved content remains in your account." : "One cookbook, 50 saved recipes, sharing with up to 3 Family members, and 5 AI ideas per month."}</p>{!isPlus && <PlusPlanDialog />}</div>
-      {billing.tier === "grandfathered" ? null : isPlus ? <BillingButton mode="portal" className="whitespace-nowrap">Manage Billing</BillingButton> : <BillingButton className="whitespace-nowrap">Upgrade to Plus</BillingButton>}
+      {billing.tier === "grandfathered" ? null : isPlus && billing.provider === "apple" ? <a href="https://apps.apple.com/account/subscriptions" className="whitespace-nowrap font-bold text-green-deep underline">Manage Apple subscription</a> : isPlus ? <BillingButton mode="portal" className="whitespace-nowrap">Manage Billing</BillingButton> : <BillingButton className="whitespace-nowrap">Upgrade to Plus</BillingButton>}
     </div>
   </section>;
 }

@@ -147,7 +147,7 @@ export default async function AdminPage({
       .gte("expires_at", new Date().toISOString()),
     // Emails live in auth.users, not profiles — fetch them to label rows.
     admin.auth.admin.listUsers({ perPage: 1000 }),
-    admin.from("billing_accounts").select("user_id,status,plan,grandfathered_plus,stripe_subscription_id,refunded_subscription_id,cancel_at_period_end,current_period_end").order("updated_at", { ascending: false }),
+    admin.from("billing_accounts").select("user_id,status,plan,grandfathered_plus,stripe_subscription_id,refunded_subscription_id,cancel_at_period_end,current_period_end,apple_plus_status,apple_plus_expires_at").order("updated_at", { ascending: false }),
     // Recent privileged actions for the audit log feed.
     admin
       .from("admin_actions")
