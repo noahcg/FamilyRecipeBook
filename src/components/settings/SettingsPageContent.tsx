@@ -367,7 +367,7 @@ export function GlobalSettingsPageContent({
             <p className="mb-5 max-w-2xl text-sm leading-relaxed text-ink-muted">
               Irreversible actions that affect your entire account.
             </p>
-            <DeleteAccountSection />
+            <DeleteAccountSection appleSubscriptionManaged={billing.apple_subscription_managed} />
           </section>
 
         </div>

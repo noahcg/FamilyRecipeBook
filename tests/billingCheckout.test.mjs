@@ -6,9 +6,13 @@ import ts from "typescript";
 const source = await readFile(new URL("../src/app/api/billing/checkout/route.ts", import.meta.url), "utf8");
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } });
 
-async function checkout({ customer, failure, status = "canceled", stripeStatus = "canceled", saveFails = false, query = "" }) {
+const entitlementSource = await readFile(new URL("../src/lib/entitlements.ts", import.meta.url), "utf8");
+const entitlements = {};
+new Function("require", "exports", ts.transpileModule(entitlementSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(() => ({}), entitlements);
+
+async function checkout({ customer, failure, status = "canceled", stripeStatus = "canceled", saveFails = false, query = "", apple = {} }) {
   const calls = [];
-  const billing = { stripe_customer_id: "cus_old", stripe_subscription_id: "sub_old", status };
+  const billing = { stripe_customer_id: "cus_old", stripe_subscription_id: "sub_old", status, ...apple };
   const admin = { from: () => ({
     select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: billing }) }) }),
     upsert: async (data) => { calls.push(["save", data]); return { error: saveFails ? new Error("save failed") : null }; },
@@ -22,6 +26,7 @@ async function checkout({ customer, failure, status = "canceled", stripeStatus =
     checkout: { sessions: { create: async (params) => { calls.push(["checkout", params]); return { id: "cs_mock", url: "https://checkout.stripe.com/mock" }; } } },
   };
   const mocks = {
+    "@/lib/entitlements": entitlements,
     "next/server": { NextResponse: { json: (data, options) => ({ data, status: options?.status ?? 200 }) } },
     "@/lib/auth": { getUser: async () => ({ id: "user_mock", email: "mock@example.com" }) },
     "@/lib/supabase/service": { createServiceClient: () => admin },
@@ -91,4 +96,15 @@ test("Stripe-active refunded subscription blocks duplicate checkout even when lo
   const { response, calls } = await checkout({ status: "canceled", stripeStatus: "active" });
   assert.equal(response.status, 409);
   assert.deepEqual(calls.map(call => call[0]), ["subscription"]);
+});
+
+test("Apple Plus and Apple billing retry prevent duplicate Stripe checkout", async () => {
+  for (const apple of [
+    { apple_plus_status: 1, apple_plus_expires_at: "2099-01-01T00:00:00Z" },
+    { apple_plus_status: 3, apple_plus_auto_renew: true },
+  ]) {
+    const { response, calls } = await checkout({ apple });
+    assert.equal(response.status, 409);
+    assert.deepEqual(calls, []);
+  }
 });

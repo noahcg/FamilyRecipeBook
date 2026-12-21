@@ -23,3 +23,18 @@ The Admin panel's **Account tiers** section manages the non-public `grandfathere
 Every grant and revocation is recorded in `admin_actions`. The `grandfathered_plus` column is independent of Stripe webhook updates, and the database creation-limit trigger honors it as well as paid Plus.
 
 Never log card data, webhook signatures, or secret keys. Rotate Stripe secrets in the environment and webhook endpoint together when required.
+
+## Apple annual Plus
+
+The iOS product is `com.tryhomecooked.ios.plus.annual`, an annual auto-renewing subscription in the Home Cooked Plus group, with a US base price of $24.99. StoreKit displays the actual localized product price. Apple transactions are associated with the authenticated Home Cooked profile UUID through `appAccountToken`.
+
+Complete and activate the Paid Apps Agreement, including required banking and tax details, before creating the subscription and testing. Configure the product metadata, pricing and availability in App Store Connect. Generate a dedicated In-App Purchase API key. Configure the following server-only environment variables in the corresponding deployment:
+
+- `APPLE_IAP_APP_ID` (numeric App Store app ID), `APPLE_IAP_KEY_ID`, `APPLE_IAP_ISSUER_ID`, and `APPLE_IAP_PRIVATE_KEY` (the downloaded signing key).
+- `APPLE_IAP_ROOT_CERTIFICATES` (JSON array of base64-encoded DER certificates from Apple's official certificate authority).
+- `APPLE_IAP_ENVIRONMENT=Sandbox` on a staging-only deployment. Production defaults to Production verification. Sandbox mode is permitted only when the deployment points to the dedicated staging Supabase URL. For an isolated Vercel preview, scope both the Apple secret configuration and the three staging Supabase variables to the exact preview branch, then build a new preview. Never reuse staging service-role credentials in the production target.
+- `APPLE_IAP_SANDBOX_USER_IDS` is an optional comma-separated list of dedicated production-backed internal sandbox test profile UUIDs. Keep it empty unless specifically provisioning isolated test accounts. Never enable sandbox access for ordinary production accounts.
+
+Apply migration 053 before deploying the web readers and Apple routes. Configure App Store Server Notifications V2 for production and sandbox to their corresponding `/api/billing/apple/notifications` endpoint. The native endpoint refuses purchases unless its server configuration is available and the authenticated account is eligible. Signed transactions are verified against Apple roots and current subscription status is retrieved from Apple before recording an entitlement. Do not expose signed payloads or private keys in logs or client configuration.
+
+Apple status 1 (active) or 4 (grace period) with a future expiration grants Plus. A refund or expiration removes Apple access without revoking Stripe or lifetime access. Restores must match the original signed account UUID. Test purchases, restore, renewal, billing retry, expiration, refund, wrong-account restore and duplicate checkout in Apple's sandbox before reviewing the release. TestFlight uses the sandbox. Actual purchase validation must be completed separately from synthetic database entitlement checks.

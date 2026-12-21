@@ -2,6 +2,22 @@ import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 
 export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  if (process.env.APPLE_IAP_ENVIRONMENT === "Sandbox") {
+    // A temporary, public QA endpoint must never expose the full preview app,
+    // and must fail closed if its isolated Supabase configuration changes.
+    const staging = process.env.NEXT_PUBLIC_SUPABASE_URL === "https://okaxpzuypmlfnmzjvpfm.supabase.co";
+    const appleEndpoint = pathname === "/api/native/apple-subscriptions" || pathname === "/api/billing/apple/notifications";
+    return staging && appleEndpoint && request.method === "POST"
+      ? NextResponse.next({ request })
+      : new NextResponse(null, { status: 404 });
+  }
+
+  // Preserve the existing exclusions from the session-refresh matcher.
+  if (/^\/(?:_next\/static|_next\/image|favicon\.ico|\.well-known\/apple-app-site-association)/.test(pathname)
+      || /\.(?:svg|png|jpg|jpeg|gif|webp)$/.test(pathname)) return NextResponse.next({ request });
+
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -29,8 +45,6 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname } = request.nextUrl;
-
   // Redirect unauthenticated users away from protected routes
   if (!user && (pathname.startsWith("/app") || pathname.startsWith("/onboarding"))) {
     const url = request.nextUrl.clone();
@@ -52,7 +66,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|\\.well-known/apple-app-site-association|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
-  ],
+  matcher: ["/:path*"],
 };
