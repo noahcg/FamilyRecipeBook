@@ -40,6 +40,7 @@ function FeatureCopy({
 }
 
 export default function LandingPage() {
+  const appStoreLive = process.env.HOME_COOKED_APP_STORE_LIVE === "true";
   return (
     <div className="landing-page relative app-paper-bg paper-texture min-h-screen overflow-hidden text-ink">
       <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[420px] sm:h-[640px] xl:h-[820px]">
@@ -129,6 +130,23 @@ export default function LandingPage() {
                 <BookOpen aria-hidden="true" size={18} strokeWidth={2} className="shrink-0" />
                 Start your free cookbook
               </Link>
+
+              {appStoreLive && (
+                <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
+                  <p className="max-w-[26ch] text-sm font-semibold text-green-deep">
+                    Now available on the App Store. Your cookbooks, on iPhone.
+                  </p>
+                  <Link href="https://apps.apple.com/app/id6846442669" aria-label="Download Home Cooked on the App Store">
+                    <Image
+                      src="/images/download-on-the-app-store.svg"
+                      alt="Download on the App Store"
+                      width={144}
+                      height={48}
+                      unoptimized
+                    />
+                  </Link>
+                </div>
+              )}
 
               <dl aria-label="Free and Plus" className="mt-20 grid max-w-md gap-2 text-[0.8125rem] leading-[1.4] text-ink-muted sm:hidden">
                 <div className="grid grid-cols-[2rem_1fr] gap-2">

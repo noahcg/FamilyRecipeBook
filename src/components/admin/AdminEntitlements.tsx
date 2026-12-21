@@ -12,6 +12,7 @@ export interface AdminEntitlementRow {
   name: string;
   email: string | null;
   tier: BillingTier;
+  accessSources: string[];
   launchSignupNumber: number | null;
 }
 
@@ -113,6 +114,7 @@ export function AdminEntitlements({ rows }: { rows: AdminEntitlementRow[] }) {
               <div className="min-w-0">
                 <p className="truncate text-sm font-black text-ink">{row.name}</p>
                 <p className="truncate text-xs text-ink-muted">{row.email ?? "No email on file"}</p>
+                {row.accessSources.length > 0 && <p className="text-xs text-ink-muted">{row.accessSources.join(" · ")}</p>}
                 {row.launchSignupNumber && <p className="text-xs font-bold text-green-deep">First 50 signup #{row.launchSignupNumber}</p>}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">

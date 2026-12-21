@@ -10,13 +10,14 @@ function date(value: string | null) {
   return value ? new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(value)) : "Unknown";
 }
 
-export function BillingRefundControls({ userId, preview, status, plan, error, completedRefund }: {
+export function BillingRefundControls({ userId, preview, status, plan, error, completedRefund, retainsAppleAccess }: {
   userId: string;
   preview: RefundPreview | null;
   status: string;
   plan: string;
   error: string | null;
   completedRefund: boolean;
+  retainsAppleAccess: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -29,8 +30,8 @@ export function BillingRefundControls({ userId, preview, status, plan, error, co
   const needsException = Boolean(preview && !preview.eligible && !preview.alreadyRefunded);
   const needsCancellationRecovery = Boolean(completedRefund && preview && preview.subscriptionStatus !== "canceled");
   return <section className="recipe-card mt-6 p-5">
-    <h2 className="text-base font-black text-ink">Plus billing review</h2>
-    <p className="mt-2 text-sm text-ink-muted">Local plan: {plan} · Stripe status: {status}. Cancel renewal and Refund and downgrade are separate actions. Cancel renewal does not issue a refund.</p>
+    <h2 className="text-base font-black text-ink">Stripe billing review</h2>
+    <p className="mt-2 text-sm text-ink-muted">Stripe plan: {plan} · Stripe status: {status}. Cancel renewal and Refund and downgrade are separate actions. Cancel renewal does not issue a refund.</p>
     {preview ? <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
       <div><dt className="font-bold">Subscription</dt><dd className="break-all">{preview.subscriptionId}</dd></div>
       <div><dt className="font-bold">Paid through</dt><dd>{completedRefund ? "Ended by refund" : date(preview.periodEnd)}</dd></div>
@@ -44,8 +45,8 @@ export function BillingRefundControls({ userId, preview, status, plan, error, co
       <div><dt className="font-bold">Stripe refund</dt><dd>{preview.alreadyRefunded ? "Already refunded; reconcile downgrade" : "No refund found"}</dd></div>
     </dl> : <p className="mt-3 text-sm text-ink-muted">{error ?? "No Stripe subscription is connected."}</p>}
     <div className="mt-5 flex flex-wrap gap-3">
-      {preview && (!completedRefund || needsCancellationRecovery) ? <Button variant={needsCancellationRecovery ? "secondary" : "danger"} onClick={() => setOpen(true)}>{needsCancellationRecovery ? "Finish subscription cancellation" : "Refund and downgrade now"}</Button> : null}
-      {completedRefund ? <p className="text-sm font-bold text-green-deep">Refund and downgrade recorded.{needsCancellationRecovery ? " Stripe cancellation still needs confirmation." : ""}</p> : null}
+      {preview && (!completedRefund || needsCancellationRecovery) ? <Button variant={needsCancellationRecovery ? "secondary" : "danger"} onClick={() => setOpen(true)}>{needsCancellationRecovery ? "Finish subscription cancellation" : retainsAppleAccess ? "Refund Stripe subscription" : "Refund and downgrade now"}</Button> : null}
+      {completedRefund ? <p className="text-sm font-bold text-green-deep">{retainsAppleAccess ? "Stripe refund recorded. Apple Plus access remains." : "Refund and downgrade recorded."}{needsCancellationRecovery ? " Stripe cancellation still needs confirmation." : ""}</p> : null}
       {preview && !completedRefund && ["active", "trialing"].includes(preview.subscriptionStatus) ? <Button variant="secondary" disabled={pending} onClick={() => setRenewalOpen(true)}>{preview.cancelAtPeriodEnd ? "Reactivate renewal" : "Cancel renewal"}</Button> : null}
       <Button variant="secondary" disabled={pending} onClick={() => startTransition(async () => {
         const result = await reconcilePlusBilling(userId);
@@ -68,10 +69,10 @@ export function BillingRefundControls({ userId, preview, status, plan, error, co
           });
         }}>{preview?.cancelAtPeriodEnd ? "Reactivate" : "Cancel renewal"}</Button></div>
     </Dialog>
-    <Dialog open={open} onClose={() => !pending && setOpen(false)} title="Refund and end Plus now">
+    <Dialog open={open} onClose={() => !pending && setOpen(false)} title={retainsAppleAccess ? "Refund Stripe subscription" : "Refund and end Plus now"}>
       <p className="text-sm text-ink-muted">{needsCancellationRecovery
-        ? "The payment was already refunded and Plus access ended. Retry the Stripe cancellation so renewal cannot occur."
-        : "This refunds the selected subscription payment in full, cancels the subscription immediately, and ends Plus access. The account and saved content remain."}</p>
+        ? "The Stripe payment was already refunded. Retry the Stripe cancellation so renewal cannot occur."
+        : retainsAppleAccess ? "This refunds the selected Stripe subscription payment and cancels the Stripe subscription. The independently active Apple subscription and saved content remain." : "This refunds the selected subscription payment in full, cancels the subscription immediately, and ends Plus access. The account and saved content remain."}</p>
       {needsException ? <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={exception} onChange={(e) => setException(e.target.checked)} /> Approve an exception outside 30 days</label> : null}
       <label className="mt-4 block text-sm font-bold">Reason or support case
         <textarea className="mt-1 w-full rounded-md border border-line p-2" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
