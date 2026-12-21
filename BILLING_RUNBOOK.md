@@ -32,7 +32,7 @@ Complete and activate the Paid Apps Agreement, including required banking and ta
 
 - `APPLE_IAP_APP_ID` (numeric App Store app ID), `APPLE_IAP_KEY_ID`, `APPLE_IAP_ISSUER_ID`, and `APPLE_IAP_PRIVATE_KEY` (the downloaded signing key).
 - `APPLE_IAP_ROOT_CERTIFICATES` (JSON array of base64-encoded DER certificates from Apple's official certificate authority).
-- `APPLE_IAP_ENVIRONMENT=Sandbox` on a staging-only deployment. Production defaults to Production verification.
+- `APPLE_IAP_ENVIRONMENT=Sandbox` on a staging-only deployment. Production defaults to Production verification. Sandbox mode is permitted only when the deployment points to the dedicated staging Supabase URL. For an isolated Vercel preview, scope both the Apple secret configuration and the three staging Supabase variables to the exact preview branch, then build a new preview. Never reuse staging service-role credentials in the production target.
 - `APPLE_IAP_SANDBOX_USER_IDS` is an optional comma-separated list of dedicated production-backed internal sandbox test profile UUIDs. Keep it empty unless specifically provisioning isolated test accounts. Never enable sandbox access for ordinary production accounts.
 
 Apply migration 053 before deploying the web readers and Apple routes. Configure App Store Server Notifications V2 for production and sandbox to their corresponding `/api/billing/apple/notifications` endpoint. The native endpoint refuses purchases unless its server configuration is available and the authenticated account is eligible. Signed transactions are verified against Apple roots and current subscription status is retrieved from Apple before recording an entitlement. Do not expose signed payloads or private keys in logs or client configuration.
