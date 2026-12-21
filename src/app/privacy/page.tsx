@@ -27,11 +27,16 @@ const privacySections = [
           stores or type a location for that search.
         </p>
         <p>
-          If you subscribe to Plus, Stripe processes your payment. We receive
-          limited billing information such as a Stripe customer or subscription
-          identifier, subscription status, price, billing-period dates, payment
-          outcome, and cancellation settings. Home Cooked does not receive or
-          store your full card number or card security code.
+          If you subscribe to Plus through the website, Stripe processes your
+          payment. We receive limited billing information such as a Stripe
+          customer or subscription identifier, subscription status, price,
+          billing-period dates, payment outcome, and cancellation settings.
+          For subscriptions purchased through the iOS App Store, Apple processes
+          your payment. We receive and store Apple transaction identifiers,
+          subscription status, renewal settings, and expiration dates, linked
+          to your Home Cooked account so we can verify purchases, restore access,
+          and keep your subscription synchronized. Home Cooked does not receive
+          or store your full card number or card security code.
         </p>
       </>
     ),
@@ -59,8 +64,11 @@ const privacySections = [
           database, storage, email, hosting, AI, image search, location-search,
           and payment providers. Stripe receives the information needed to
           process subscriptions, payments, invoices, and account billing
-          management. See Stripe&apos;s privacy policy for its independent
-          processing practices.
+          management. Apple processes App Store purchases and provides the
+          transaction and subscription information needed to verify access.
+          See Stripe&apos;s privacy policy and{" "}
+          <a href="https://www.apple.com/privacy/">Apple’s Privacy Policy</a>{" "}
+          for their independent processing practices.
         </p>
         <p>
           Content contributed to a shared cookbook is part of that cookbook. If
@@ -218,7 +226,7 @@ const privacySections = [
 
 export default function PrivacyPage() {
   return (
-    <LegalPage eyebrow="Privacy" title="Privacy Policy" lastUpdated="October 30, 2026">
+    <LegalPage eyebrow="Privacy" title="Privacy Policy" lastUpdated="December 21, 2026">
       <p>
         This Privacy Policy explains what <BrandName /> collects, how that
         information is used, and when it is shared. The app is designed for

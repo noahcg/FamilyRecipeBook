@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.1] - 2026-12-21
+
+### Updates
+
+- HC-08: Clarify Apple App Store subscription management, refund handling, and purchase-data privacy while preserving existing website billing terms.
+
 ## [1.3.0] - 2026-12-21
 
 ### Updates

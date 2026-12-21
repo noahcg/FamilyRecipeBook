@@ -112,20 +112,29 @@ const termsSections = [
       <>
         <p>
           <BrandName /> offers a free plan and an optional Plus subscription. Plus
-          is currently offered at <strong>$24.99 per year</strong>, with the
-          features and limits shown on the pricing page before you subscribe.
+          is currently offered at <strong>$24.99 per year in the United States</strong>,
+          with the features, limits, and local price shown before you subscribe.
           Prices may change for future renewals, and any change will be shown or
           communicated as required by law.
         </p>
         <p>
           Plus subscriptions renew annually unless you cancel before the next
-          renewal. Checkout and payment processing are handled by Stripe. You
-          can update payment details, view invoices, or cancel through the
-          Billing Portal available in your account settings. Cancellation stops
-          the next renewal; it does not delete your recipes, cookbooks, or other
-          saved content. Unless a refund is issued, access to Plus features
-          continues through the current paid subscription period and will then
-          follow the Free plan limits.
+          renewal. If you subscribe through the website, Stripe handles checkout
+          and payment processing. You can update payment details, view invoices,
+          or cancel through the Billing Portal in your account settings.
+        </p>
+        <p>
+          If you subscribe through the iOS App Store, Apple bills your Apple
+          Account. You can manage or cancel the subscription in your Apple Account
+          subscription settings and restore eligible purchases in Home Cooked.
+          Apple’s billing and renewal terms apply to purchases made through the
+          App Store.
+        </p>
+        <p>
+          Cancellation stops the next renewal and preserves your recipes,
+          cookbooks, and other saved content. Unless a refund is issued, access
+          to Plus features continues through the current paid subscription
+          period and will then follow the Free plan limits.
         </p>
         <p>
           Refunds are described below. Any additional credit, tax, or
@@ -141,14 +150,21 @@ const termsSections = [
       <>
         <p>
           We want you to be happy with <BrandName />. If you purchase Home Cooked
-          Plus and decide it isn&apos;t right for you, contact us at{" "}
+          Plus through our website and decide it isn&apos;t right for you, contact us at{" "}
           <a href={supportMailto}>{supportEmail}</a> within 30 days of your
           initial purchase for a full refund.
         </p>
         <p>
-          After 30 days, subscription payments are generally non-refundable.
+          After 30 days, website subscription payments are generally non-refundable.
           We may issue refunds at our discretion in cases such as duplicate
           charges, billing errors, or other exceptional circumstances.
+        </p>
+        <p>
+          For subscriptions billed by Apple, request a refund through{" "}
+          <a href="https://reportaproblem.apple.com/">Apple’s Report a Problem</a>.
+          Apple determines refund eligibility and processes approved refunds
+          under its applicable terms. Contact our support team if you need help
+          with your Home Cooked account.
         </p>
         <p>
           Canceling your subscription prevents future renewal charges. Unless a
@@ -207,7 +223,7 @@ const termsSections = [
 
 export default function TermsPage() {
   return (
-    <LegalPage eyebrow="Legal" title="Terms of Service" lastUpdated="October 5, 2026">
+    <LegalPage eyebrow="Legal" title="Terms of Service" lastUpdated="December 21, 2026">
       <p>
         These Terms explain the basic rules for using <BrandName />. By creating
         an account or using the service, you agree to these Terms and to our
