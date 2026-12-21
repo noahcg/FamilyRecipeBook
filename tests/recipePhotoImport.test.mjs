@@ -75,18 +75,23 @@ async function actionHarness({ role = "contributor", settings = { ai_provider: "
   const requests = [];
   const filters = [];
   const recipe = imageImport.parseRecipeText(text);
-  const action = await load("../src/lib/actions/recipeImageImport.ts", {
-    "@/lib/auth": { requireUser: async () => { if (!authenticated) throw new Error("Unauthenticated"); return { id: "user" }; } },
-    "@/lib/supabase/server": { createClient: async () => ({ from(table) {
+  const client = { from(table) {
       const chain = { select() { return chain; }, eq(...args) { filters.push([table, ...args]); return chain; },
         single: async () => ({ data: role ? { role } : null }), maybeSingle: async () => ({ data: settings }) };
       return chain;
-    } }) },
+    } };
+  const photoImport = await load("../src/lib/ai/recipePhotoImport.ts", {
+    "server-only": {},
     "@/lib/permissions": permissions,
     "@/lib/ai/external": { runExternalAiRequest: async (request) => { requests.push(request); return (Array.isArray(response) ? response[requests.length - 1] : response) ?? { success: true, json: { output: [{ content: [{ text: JSON.stringify(recipe) }] }] } }; } },
     "@/lib/ai/modelRegistry": { resolveExternalModel: () => model },
     "@/lib/ai/throttle": { consumeAiTaskThrottle: () => !throttled },
     "@/lib/recipeImportSchema": schema,
+  });
+  const action = await load("../src/lib/actions/recipeImageImport.ts", {
+    "@/lib/auth": { requireUser: async () => { if (!authenticated) throw new Error("Unauthenticated"); return { id: "user" }; } },
+    "@/lib/supabase/server": { createClient: async () => client },
+    "@/lib/ai/recipePhotoImport": photoImport,
   });
   return { run: (images = [image]) => action.improveRecipeImportWithOpenAI({ bookId, pages: Array.isArray(images) ? images.map((dataUrl) => ({ dataUrl })) : images }), requests, filters };
 }
