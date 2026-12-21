@@ -1,5 +1,24 @@
 # Migration history reconciliation
 
+## Production Apple Plus migration (2026-12-21)
+
+`053_apple_plus.sql` was applied to the existing production project
+(`wcoubzejnqnknvgdyjui`) through the Supabase Management API as
+`20261221171618_homecooked_053_apple_plus`. Source SHA-256:
+`b83e71dd0fca908a919f765e09eeadfc90968c4169a7e3e685c7bdccf7a3582f`.
+
+Only this reviewed file was applied after the real Apple sandbox purchase
+verified on staging. Preflight checked completed managed backup
+`2629617196` (2026-12-21T09:05:06.510Z), the existing four entitlement
+functions, and the previous migration history. Post-application verification
+confirmed 44 existing billing accounts, 42 lifetime Plus grants, zero active
+Stripe subscriptions and unchanged effective Plus counts. The separate Apple
+subscription table is empty, RLS enabled, and direct authenticated reads and
+writes are denied. Only the trusted service role can apply verified Apple
+transaction snapshots. Both native own-account entitlement RPCs use the shared
+Apple/Stripe rule. Do not replay migration 053 on this project or run an
+unreviewed repository-wide migration push.
+
 ## Production collection chapter preview migration (2026-11-13)
 
 `051_official_collection_chapters.sql` was applied to the existing `FamilyRecipe`

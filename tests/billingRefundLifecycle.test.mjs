@@ -218,6 +218,10 @@ test("all server entitlement readers treat a refunded subscription as Free", asy
   assert.equal(exports.tierForBillingRecord({ ...record, ...apple, apple_plus_expires_at: "2020-01-01T00:00:00Z" }), "free");
   assert.equal(exports.tierForBillingRecord({ ...record, ...apple, apple_plus_status: 4 }), "plus");
   assert.equal(exports.tierForBillingRecord({ ...record, ...apple, apple_plus_status: 5, grandfathered_plus: true }), "grandfathered");
+  assert.equal(exports.appleSubscriptionManaged({ ...record, ...apple, grandfathered_plus: true }), true);
+  assert.equal(exports.appleSubscriptionManaged({ ...record, apple_plus_status: 3, apple_plus_auto_renew: true }), true);
+  assert.equal(exports.appleSubscriptionManaged({ ...record, apple_plus_status: 3, apple_plus_auto_renew: false }), false);
+  assert.equal(exports.appleSubscriptionManaged({ ...record, ...apple, apple_plus_status: 5 }), false);
   assert.equal(exports.tierForBillingRecord({ ...record, stripe_subscription_id: "sub_new" }), "plus");
   assert.equal(exports.tierForBillingRecord({ ...record, refunded_subscription_id: null,
     cancel_at_period_end: true, current_period_end: "2020-01-01T00:00:00Z" }), "free");

@@ -46,13 +46,24 @@ export async function reconcileAppleTransaction(jws: string, requestingUser?: st
   const { verifier, client } = appleServices(environment);
   const transaction = await verifier.verifyAndDecodeTransaction(jws);
   const original = transaction.originalTransactionId;
-  const userId = transaction.appAccountToken?.toLowerCase();
-  if (!original || !userId || transaction.productId !== APPLE_PLUS_PRODUCT ||
-    (requestingUser && userId !== requestingUser.toLowerCase()) || !allowedEnvironment(environment, userId)) {
-    throw new Error("Apple subscription account or product mismatch");
-  }
+  if (!original || transaction.productId !== APPLE_PLUS_PRODUCT) throw new Error("Apple subscription product mismatch");
 
   const admin = createServiceClient();
+  const { data: binding, error: bindingError } = await admin.from("apple_plus_subscriptions")
+    .select("user_id").eq("environment", environment).eq("original_transaction_id", original).maybeSingle();
+  if (bindingError) throw bindingError;
+  const signedUser = transaction.appAccountToken?.toLowerCase();
+  const boundUser = binding?.user_id?.toLowerCase();
+  if (signedUser && boundUser && signedUser !== boundUser) throw new Error("Apple subscription account mismatch");
+  const userId = signedUser ?? boundUser;
+  // Renewals may omit appAccountToken. Only an existing verified original
+  // transaction can resolve those events to a Home Cooked account.
+  if (!userId || !allowedEnvironment(environment, userId)) {
+    if (requestingUser) throw new Error("Apple subscription account or environment mismatch");
+    return;
+  }
+  if (requestingUser && userId !== requestingUser.toLowerCase()) throw new Error("Apple subscription account mismatch");
+
   const observed = new Date().toISOString();
   const statuses = await client.getAllSubscriptionStatuses(original);
   const entry = statuses.data?.flatMap(group => group.lastTransactions ?? [])
@@ -90,7 +101,7 @@ export async function processAppleNotification(jws: string) {
   if (notification.data?.signedTransactionInfo) {
     // A production endpoint must not grant ordinary accounts sandbox Plus.
     const transaction = await verifier.verifyAndDecodeTransaction(notification.data.signedTransactionInfo);
-    if (transaction.productId !== APPLE_PLUS_PRODUCT || !allowedEnvironment(environment, transaction.appAccountToken)) return;
+    if (transaction.productId !== APPLE_PLUS_PRODUCT) return;
     await reconcileAppleTransaction(notification.data.signedTransactionInfo);
   }
 }

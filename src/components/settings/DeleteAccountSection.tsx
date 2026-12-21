@@ -6,7 +6,7 @@ import { Trash2 } from "lucide-react";
 import { Button, Dialog } from "@/components/ui";
 import { deleteAccount } from "@/lib/actions/account";
 
-export function DeleteAccountSection() {
+export function DeleteAccountSection({ appleSubscriptionManaged = false }: { appleSubscriptionManaged?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -37,6 +37,7 @@ export function DeleteAccountSection() {
         Shared cookbooks must be transferred to another member first, so family
         content is not removed with your account. This cannot be undone.
       </p>
+      {appleSubscriptionManaged && <p className="mt-3 text-sm text-ink-muted">Apple subscription billing continues until you cancel it. <a className="font-bold underline" href="https://apps.apple.com/account/subscriptions">Manage your Apple subscription</a> before deleting your account.</p>}
       <Button
         type="button"
         variant="danger"

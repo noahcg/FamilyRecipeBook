@@ -47,9 +47,9 @@ export async function POST(request: NextRequest) {
         if (!(typeof error === "object" && error !== null && "code" in error && error.code === "resource_missing")) throw error;
       }
     }
-    const existingApple = record.apple_plus_auto_renew && [1, 3, 4].includes(record.apple_plus_status);
+    const existingApple = billing.apple_subscription_managed === true;
     return respond({ success: true, data: { canPurchase: billing.plan === "free" && !existingStripe && !existingApple,
-      plus: billing.plan === "plus", provider: billing.provider ?? null } });
+      plus: billing.plan === "plus", provider: billing.provider ?? null, appleManaged: existingApple } });
   } catch {
     return respond({ success: false, error: "Could not verify your subscription. Please try again." }, 503);
   }

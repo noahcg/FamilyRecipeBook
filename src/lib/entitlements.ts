@@ -52,6 +52,7 @@ export type BillingStatus = {
   grandfathered_at: string | null;
   refunded_at: string | null;
   provider?: "apple" | "stripe" | null;
+  apple_subscription_managed?: boolean;
 };
 export class EntitlementError extends Error {
   constructor(public readonly code: "FEATURE_REQUIRES_PLUS" | "RECIPE_LIMIT_REACHED" | "COOKBOOK_LIMIT_REACHED" | "AI_ALLOWANCE_EXHAUSTED", message: string) { super(message); }
@@ -78,6 +79,10 @@ export function applePlusActive(data: BillingRecord | null): boolean {
   return Boolean(data && [1, 4].includes(data.apple_plus_status ?? 0) && data.apple_plus_expires_at && new Date(data.apple_plus_expires_at).getTime() > Date.now());
 }
 
+export function appleSubscriptionManaged(data: BillingRecord | null): boolean {
+  return Boolean(applePlusActive(data) || (data?.apple_plus_auto_renew && [1, 3, 4].includes(data.apple_plus_status ?? 0)));
+}
+
 export function tierForBillingRecord(data: BillingRecord | null): BillingTier {
   if (!data) return "free";
   if (data.grandfathered_plus) return "grandfathered";
@@ -96,7 +101,7 @@ export async function getEffectiveEntitlements(userId: string, client?: Supabase
   const plan: PlanKey = tier === "free" ? "free" : "plus";
   const definition = PLAN_DEFINITIONS[plan];
   const apple = tier === "plus" && applePlusActive(data) && tierForBillingRecord({ ...data, apple_plus_status: null }) === "free";
-  return { plan, tier, status: apple ? "active" : data?.status ?? "free", provider: apple ? "apple" : tier === "plus" ? "stripe" : null, current_period_end: apple ? data.apple_plus_expires_at : data?.current_period_end ?? null, cancel_at_period_end: apple ? !data.apple_plus_auto_renew : data?.cancel_at_period_end ?? false, stripe_customer_id: data?.stripe_customer_id ?? null, grandfathered_at: data?.grandfathered_at ?? null, refunded_at: refunded && !apple ? data.refunded_at : null, maxCookbooks: definition.maxCookbooks, maxRecipes: definition.maxRecipes, maxAiIdeasPerPeriod: definition.maxAiIdeasPerPeriod };
+  return { plan, tier, status: apple ? "active" : data?.status ?? "free", provider: apple ? "apple" : tier === "plus" ? "stripe" : null, apple_subscription_managed: appleSubscriptionManaged(data), current_period_end: apple ? data.apple_plus_expires_at : data?.current_period_end ?? null, cancel_at_period_end: apple ? !data.apple_plus_auto_renew : data?.cancel_at_period_end ?? false, stripe_customer_id: data?.stripe_customer_id ?? null, grandfathered_at: data?.grandfathered_at ?? null, refunded_at: refunded && !apple ? data.refunded_at : null, maxCookbooks: definition.maxCookbooks, maxRecipes: definition.maxRecipes, maxAiIdeasPerPeriod: definition.maxAiIdeasPerPeriod };
 }
 
 export async function canUseFeature(userId: string, feature: FeatureKey) {

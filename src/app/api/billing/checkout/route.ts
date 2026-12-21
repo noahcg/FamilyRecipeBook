@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { applePlusActive } from "@/lib/entitlements";
+import { appleSubscriptionManaged } from "@/lib/entitlements";
 import { getUser } from "@/lib/auth";
 import { createServiceClient } from "@/lib/supabase/service";
 import { getStripe, getBillingAppUrl } from "@/lib/stripe";
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
     const admin = createServiceClient();
     const { data: billing, error: billingError } = await admin.from("billing_accounts").select("*").eq("user_id", user.id).maybeSingle();
     if (billingError) throw new Error("Could not read billing account");
-    if (applePlusActive(billing) || (billing?.apple_plus_auto_renew && [1, 3, 4].includes(billing.apple_plus_status))) {
+    if (appleSubscriptionManaged(billing)) {
       return NextResponse.json({ error: "Your Plus subscription is managed by Apple." }, { status: 409 });
     }
     if (billing?.grandfathered_plus) {
