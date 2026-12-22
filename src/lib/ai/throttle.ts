@@ -8,6 +8,7 @@ type ThrottlePolicy = {
 };
 
 const POLICIES: Record<AiTask, ThrottlePolicy> = {
+  groceryPlanning: { limit: 10, windowMs: 60_000 },
   recipeGeneration: { limit: 6, windowMs: 60_000 },
   recipeDescription: { limit: 20, windowMs: 60_000 },
   recipeImageSearchQuery: { limit: 20, windowMs: 60_000 },

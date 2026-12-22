@@ -2,6 +2,8 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
+import { planGroceries } from "@/lib/grocery/planner";
+import { normalizeGroceryName } from "@/lib/grocery/packaging";
 import { inferCategory } from "@/lib/grocery/category";
 import { addRecipeIngredientsForUser, searchNearbyStoresForUser } from "@/lib/grocery/service";
 import type { ActionResult, GroceryItem, NearbyStore } from "@/lib/types";
@@ -117,7 +119,7 @@ export async function addGroceryItem(
 
 export async function toggleGroceryItem(
   householdId: string,
-  itemId: string,
+  itemId: string | string[],
   checked: boolean
 ): Promise<ActionResult> {
   const user = await requireUser();
@@ -131,7 +133,7 @@ export async function toggleGroceryItem(
       checked_by: checked ? user.id : null,
       checked_at: checked ? new Date().toISOString() : null,
     })
-    .eq("id", itemId)
+    .in("id", Array.isArray(itemId) ? itemId : [itemId])
     .eq("household_id", householdId);
 
   if (error) return { success: false, error: error.message };
@@ -140,7 +142,7 @@ export async function toggleGroceryItem(
 
 export async function deleteGroceryItem(
   householdId: string,
-  itemId: string
+  itemId: string | string[]
 ): Promise<ActionResult> {
   const user = await requireUser();
   try { await assertFeatureAccess(user.id, "grocery"); } catch (error) { if (error instanceof EntitlementError) return { success: false, error: error.message }; throw error; }
@@ -149,7 +151,7 @@ export async function deleteGroceryItem(
   const { error } = await supabase
     .from("grocery_items")
     .delete()
-    .eq("id", itemId)
+    .in("id", Array.isArray(itemId) ? itemId : [itemId])
     .eq("household_id", householdId);
 
   if (error) return { success: false, error: error.message };
@@ -246,61 +248,35 @@ export async function importFromMealPlan(
   }
 
   // Get existing unchecked items to avoid duplicates
-  const { data: existing } = await supabase
+  const { data: existing, error: listError } = await supabase
     .from("grocery_items")
-    .select("name")
+    .select("name, quantity, unit, recipe_id")
     .eq("household_id", householdId)
     .eq("checked", false);
 
+  if (listError) return { success: false, error: "Could not check the grocery list. Please try again." };
   const existingNames = new Set(
-    (existing ?? []).map((e) => e.name.toLowerCase().trim())
+    (existing ?? []).map((e) => normalizeGroceryName(e.name))
   );
 
   // Only attach day labels if the importing user has opted in. When off we omit
   // the column entirely so imports still work on DBs without migration 015.
   const labelsOn = await getGroceryDayLabelPref();
 
-  // De-duplicate ingredients by name (case-insensitive), skip already listed.
-  // For each kept ingredient, union the weekdays of every recipe it appears in.
-  const seen = new Map<
-    string,
-    {
-      name: string;
-      quantity: string | null;
-      unit: string | null;
-      recipe_id: string;
-      days: Set<string>;
-    }
-  >();
-
-  for (const ing of ingredients) {
-    const key = ing.item.toLowerCase().trim();
-    if (existingNames.has(key)) continue;
-    const days = recipeDays.get(ing.recipe_id as string);
-    const entry = seen.get(key);
-    if (!entry) {
-      seen.set(key, {
-        name: ing.item,
-        quantity: ing.quantity || null,
-        unit: ing.unit || null,
-        recipe_id: ing.recipe_id as string,
-        days: new Set(days),
-      });
-    } else if (days) {
-      for (const d of days) entry.days.add(d);
-    }
-  }
-
-  const toInsert = [...seen.values()].map((e) => ({
-    household_id: householdId,
-    name: e.name,
-    quantity: e.quantity,
-    unit: e.unit,
-    category: inferCategory(e.name),
-    recipe_id: e.recipe_id,
-    created_by: user.id,
-    ...(labelsOn ? { meal_days: e.days.size > 0 ? sortWeekdays(e.days) : null } : {}),
-  }));
+  const planned = await planGroceries(ingredients, user.id, existing ?? []);
+  const toInsert = planned.flatMap(({ name, quantity, unit, recipeIds }) => {
+    if (existingNames.has(normalizeGroceryName(name))) return [];
+    const ids = [...recipeIds];
+    const days = new Set(ids.flatMap(id => [...(recipeDays.get(id) ?? [])]));
+    return [{
+      household_id: householdId,
+      name, quantity, unit,
+      category: inferCategory(name),
+      recipe_id: ids[0],
+      created_by: user.id,
+      ...(labelsOn ? { meal_days: days.size > 0 ? sortWeekdays(days) : null } : {}),
+    }];
+  });
 
   const skipped = ingredients.length - toInsert.length;
 

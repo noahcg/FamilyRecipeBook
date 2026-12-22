@@ -791,12 +791,12 @@ export function RecipeDetail({
       </div>
 
       {groceryMessage && (
-        <div className="fixed bottom-5 right-5 z-[90] w-[min(calc(100vw-2.5rem),380px)] rounded-xl border border-green-deep/20 bg-green-forest-dark px-4 py-3 text-sm font-bold text-ink-inverse shadow-[0_18px_44px_rgba(31,58,45,0.28)]">
+        <div className="fixed bottom-[calc(62px+1.5rem+env(safe-area-inset-bottom,0px))] right-5 z-[90] lg:bottom-5 w-[min(calc(100vw-2.5rem),380px)] rounded-xl border border-green-deep/20 bg-green-forest-dark px-4 py-3 text-sm font-bold text-ink-inverse shadow-[0_18px_44px_rgba(31,58,45,0.28)]">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white-soft/14 text-green-soft">
               <ShoppingCart size={17} />
             </span>
-            <p className="min-w-0 flex-1 leading-snug">{groceryMessage}</p>
+            <p role="status" className="min-w-0 flex-1 leading-snug">{groceryMessage}</p>
             <button
               type="button"
               onClick={() => setGroceryMessage(null)}

@@ -23,7 +23,9 @@ const privacySections = [
           Some features collect information only when you use them. Recipe idea
           prompts, recipe photos for import, optional AI provider settings, image
           search terms, and nearby grocery-store searches are processed so those
-          features can work. Location is used only when you ask to find nearby
+          features can work. When you add recipes to a grocery list, we may send
+          ingredient names and units from recipes and your grocery list to
+          Cloudflare Workers AI to match similar items and estimate how much to buy. Location is used only when you ask to find nearby
           stores or type a location for that search.
         </p>
         <p>
