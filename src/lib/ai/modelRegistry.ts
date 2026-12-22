@@ -15,6 +15,7 @@ const cloudflareModelDisplayNames: Record<CloudflareModelId, string> = {
 };
 
 export type AiTask =
+  | "groceryPlanning"
   | "recipeGeneration"
   | "recipeDescription"
   | "recipeImageSearchQuery"
@@ -34,6 +35,13 @@ type CloudflareTaskConfig = {
 };
 
 const cloudflareModelRegistry: Record<CloudflareAiTask, CloudflareTaskConfig> = {
+  groceryPlanning: {
+    primary: "@cf/meta/llama-3.1-8b-instruct-fast",
+    maxOutputTokens: 1000,
+    timeoutMs: 6500,
+    promptVersion: "grocery-planning-v1",
+    overrideEnv: "CLOUDFLARE_GROCERY_MODEL",
+  },
   recipeGeneration: {
     primary: "@cf/google/gemma-4-26b-a4b-it",
     maxOutputTokens: 1800,
@@ -87,6 +95,7 @@ const externalModelRegistry = {
 } as const;
 
 const taskPromptVersions: Record<AiTask, string> = {
+  groceryPlanning: "grocery-planning-v1",
   recipeGeneration: "recipe-generation-v2",
   recipeDescription: "recipe-description-v2",
   recipeImageSearchQuery: "recipe-image-search-v1",

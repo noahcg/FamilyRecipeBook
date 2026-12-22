@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.4.0] - 2026-12-22
+
+### Updates
+
+- Combine equivalent purchases across recipes and existing grocery rows. Count eggs before rounding to dozens, group cooking salts, and use AI to check similar ingredient names.
+- Keep the recipe grocery confirmation above the mobile menu and device safe area.
+- Estimate shopping quantities with Cloudflare Workers AI for measured produce, herbs, nuts and seeds. Keep the recipe measure when an estimate is unavailable.
+- Combine compatible amounts across planned recipes, share citrus between zest and juice, and round butter up to sticks.
+- Lead grocery rows with the item name, separate package counts from sizes, and show pantry purchases in containers instead of cooking measures or decimal pounds.
+
 ## [1.3.2] - 2026-12-21
 
 ### Updates

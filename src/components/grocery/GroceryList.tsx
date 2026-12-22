@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useRef, useEffect } from "react";
+import { useState, useTransition, useRef, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { Plus, ShoppingCart, Trash2, X, Check, CalendarDays, WifiOff } from "lucide-react";
 import { clsx } from "clsx";
@@ -13,7 +13,7 @@ import {
   clearAllItems,
   importFromMealPlan,
 } from "@/lib/actions/grocery";
-import { formatStoreQuantity } from "@/lib/grocery/packaging";
+import { formatStoreQuantity, groupGroceryRows } from "@/lib/grocery/packaging";
 import type { GroceryItem } from "@/lib/types";
 import { NearbyGroceryStores } from "@/components/grocery/NearbyGroceryStores";
 import {
@@ -149,22 +149,18 @@ export function GroceryList({ householdId, initialItems, currentWeekStart }: Pro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online]);
 
-  const unchecked = items.filter((i) => !i.checked);
-  const checked = items.filter((i) => i.checked);
+  const purchases = useMemo(() => groupGroceryRows(items), [items]);
+  const unchecked = purchases.filter((i) => !i.checked);
+  const checked = purchases.filter((i) => i.checked);
 
-  // Group all items by category in store-aisle order. Items keep a stable spot
-  // within their category, so checking one off doesn't move it.
-  const grouped = CATEGORY_ORDER.reduce<Record<string, GroceryItem[]>>((acc, cat) => {
-    const inCat = items.filter((i) => i.category === cat);
-    if (inCat.length) acc[cat] = inCat;
-    return acc;
-  }, {});
-  // Catch any categories not in CATEGORY_ORDER
-  for (const item of items) {
-    if (!grouped[item.category]) grouped[item.category] = [];
-    if (!grouped[item.category].includes(item)) grouped[item.category].push(item);
+  const grouped: Record<string, typeof purchases> = {};
+  for (const cat of CATEGORY_ORDER) {
+    const inCat = purchases.filter(item => item.category === cat);
+    if (inCat.length) grouped[cat] = inCat;
   }
-  // Stable order by when each item was added, regardless of checked state.
+  for (const item of purchases) {
+    if (!CATEGORY_ORDER.includes(item.category)) (grouped[item.category] ??= []).push(item);
+  }
   for (const cat of Object.keys(grouped)) {
     grouped[cat].sort((a, b) => a.created_at.localeCompare(b.created_at));
   }
@@ -194,35 +190,30 @@ export function GroceryList({ householdId, initialItems, currentWeekStart }: Pro
     }
   }
 
-  function handleToggle(item: GroceryItem) {
+  function handleToggle(item: (typeof purchases)[number]) {
     const next = !item.checked;
-    setItems((prev) =>
-      prev.map((i) => (i.id === item.id ? { ...i, checked: next } : i))
-    );
+    const { sourceIds } = item;
+    setItems(prev => prev.map(i => sourceIds.includes(i.id) ? { ...i, checked: next } : i));
     if (online) {
       startTransition(async () => {
-        const result = await toggleGroceryItem(householdId, item.id, next);
-        if (!result.success) {
-          // Revert on failure
-          setItems((prev) =>
-            prev.map((i) => (i.id === item.id ? { ...i, checked: item.checked } : i))
-          );
-        }
+        const result = await toggleGroceryItem(householdId, sourceIds, next);
+        if (!result.success) await refresh();
       });
     } else {
-      enqueueOp(householdId, { type: "toggle", itemId: item.id, checked: next });
+      for (const itemId of sourceIds) enqueueOp(householdId, { type: "toggle", itemId, checked: next });
       bumpPending();
     }
   }
 
-  function handleDelete(itemId: string) {
-    setItems((prev) => prev.filter((i) => i.id !== itemId));
+  function handleDelete(sourceIds: string[]) {
+    setItems(prev => prev.filter(i => !sourceIds.includes(i.id)));
     if (online) {
       startTransition(async () => {
-        await deleteGroceryItem(householdId, itemId);
+        const result = await deleteGroceryItem(householdId, sourceIds);
+        if (!result.success) await refresh();
       });
     } else {
-      enqueueOp(householdId, { type: "delete", itemId });
+      for (const itemId of sourceIds) enqueueOp(householdId, { type: "delete", itemId });
       bumpPending();
     }
   }
@@ -411,7 +402,7 @@ export function GroceryList({ householdId, initialItems, currentWeekStart }: Pro
                     key={item.id}
                     item={item}
                     onToggle={() => handleToggle(item)}
-                    onDelete={() => handleDelete(item.id)}
+                    onDelete={() => handleDelete(item.sourceIds)}
                     isPending={isPending}
                   />
                 ))}
@@ -468,17 +459,18 @@ function ItemRow({ item, onToggle, onDelete, isPending, compact = false }: ItemR
       <div className="min-w-0 flex-1">
         <span
           className={clsx(
-            "text-sm font-medium",
+            "block break-words text-sm font-semibold first-letter:uppercase",
             item.checked ? "text-ink-muted line-through" : "text-ink"
           )}
         >
-          {displayItem.quantity && (
-            <span className="mr-1.5 text-ink-muted">
-              {displayItem.quantity}{displayItem.unit ? ` ${displayItem.unit}` : ""}
-            </span>
-          )}
           {displayItem.name}
         </span>
+        {displayItem.quantity && (
+          <p className="text-sm text-ink-muted">
+            {displayItem.quantity}{displayItem.unit ? ` ${displayItem.unit}` : ""}
+            {displayItem.size && <span className="whitespace-nowrap"> ({displayItem.size})</span>}
+          </p>
+        )}
         {item.notes && (
           <p className="text-xs text-ink-muted">{item.notes}</p>
         )}

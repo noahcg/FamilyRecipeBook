@@ -1,7 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ActionResult, GroceryItem, NearbyStore } from "@/lib/types";
-import { canMergeQuantities, formatQuantity, normalizeGroceryName, normalizeRecipeIngredientForGrocery, parseQuantity } from "./packaging";
+import { mergePurchase, normalizeGroceryName, purchaseForRow } from "./packaging";
+import { planGroceries } from "./planner";
 import { inferCategory } from "./category";
 
 export async function addRecipeIngredientsForUser(
@@ -31,12 +32,13 @@ export async function addRecipeIngredientsForUser(
     return { success: false, error: "This recipe has no ingredients to add." };
   }
 
-  const { data: existingItems } = await supabase
+  const { data: existingItems, error: listError } = await supabase
     .from("grocery_items")
     .select("*")
     .eq("household_id", householdId)
     .eq("checked", false);
 
+  if (listError) return { success: false, error: "Could not check the grocery list. Please try again." };
   const recipeAlreadyOnList = ((existingItems ?? []) as GroceryItem[]).some(
     (item) => item.recipe_id === recipeId
   );
@@ -48,46 +50,10 @@ export async function addRecipeIngredientsForUser(
     };
   }
 
-  const existingByKey = new Map(
-    ((existingItems ?? []) as GroceryItem[]).map((item) => [
-      normalizeGroceryName(item.name),
-      item,
-    ])
+  const planned = await planGroceries(
+    ingredients.map((ingredient) => ({ ...ingredient, recipe_id: recipeId })), userId, existingItems ?? []
   );
-
-  const plannedByKey = new Map<
-    string,
-    { name: string; quantity: string | null; unit: string | null; recipe_id: string }
-  >();
   let skipped = 0;
-
-  for (const ingredient of ingredients) {
-    const normalized = normalizeRecipeIngredientForGrocery(ingredient);
-    const key = normalizeGroceryName(normalized.name);
-    if (!key) {
-      skipped += 1;
-      continue;
-    }
-
-    const pending = plannedByKey.get(key);
-    if (!pending) {
-      plannedByKey.set(key, { ...normalized, recipe_id: recipeId });
-      continue;
-    }
-
-    if (
-      normalized.quantity &&
-      pending.quantity &&
-      (pending.unit ?? "") === (normalized.unit ?? "")
-    ) {
-      const pendingQuantity = parseQuantity(pending.quantity);
-      const nextQuantity = parseQuantity(normalized.quantity);
-      if (pendingQuantity != null && nextQuantity != null) {
-        pending.quantity = formatQuantity(pendingQuantity + nextQuantity);
-      }
-    }
-  }
-
   let added = 0;
   let updated = 0;
   const toInsert: {
@@ -100,8 +66,12 @@ export async function addRecipeIngredientsForUser(
     created_by: string;
   }[] = [];
 
-  for (const [key, item] of plannedByKey) {
-    const existing = existingByKey.get(key);
+  for (const item of planned) {
+    const matches = ((existingItems ?? []) as GroceryItem[]).filter(
+      row => normalizeGroceryName(row.name) === normalizeGroceryName(item.name)
+    );
+    const existing = matches.find(row => row.recipe_id && mergePurchase(purchaseForRow(row), item))
+      ?? matches.find(row => !row.recipe_id);
 
     if (!existing) {
       toInsert.push({
@@ -110,23 +80,21 @@ export async function addRecipeIngredientsForUser(
         quantity: item.quantity,
         unit: item.unit,
         category: inferCategory(item.name),
-        recipe_id: item.recipe_id,
+        recipe_id: recipeId,
         created_by: userId,
       });
       continue;
     }
 
-    if (canMergeQuantities(existing, item)) {
-      const existingQuantity = parseQuantity(existing.quantity) ?? 0;
-      const nextQuantity = parseQuantity(item.quantity) ?? 0;
+    const combined = mergePurchase(purchaseForRow(existing), item);
+    if (existing.recipe_id && combined && (combined.quantity !== existing.quantity ||
+        combined.unit !== existing.unit || combined.name !== existing.name)) {
       const { error } = await supabase
         .from("grocery_items")
-        .update({
-          quantity: formatQuantity(existingQuantity + nextQuantity),
-          recipe_id: existing.recipe_id ?? recipeId,
-        })
+        .update({ name: combined.name, quantity: combined.quantity, unit: combined.unit })
         .eq("id", existing.id)
-        .eq("household_id", householdId);
+        .eq("household_id", householdId)
+        .eq("checked", false);
 
       if (error) return { success: false, error: error.message };
       updated += 1;
