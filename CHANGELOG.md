@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.4.1] - 2026-12-26
+
+### Updates
+
+- Add a dismissible App Store announcement to signed-in Home and My Bookshelf.
+
 ## [1.4.0] - 2026-12-22
 
 ### Updates
