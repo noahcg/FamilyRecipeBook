@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.4.2] - 2026-12-26
+
+### Updates
+
+- Float the signed-in App Store notice above the interface without shifting page content.
+
 ## [1.4.1] - 2026-12-26
 
 ### Updates
