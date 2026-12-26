@@ -9,7 +9,7 @@ export default async function BookshelfRoute({ searchParams }: { searchParams: P
   const checkoutReturned = search.billing === "canceled" || search.billing === "processing";
 
   return (
-    <AppShell>
+    <AppShell appStoreAnnouncement={process.env.HOME_COOKED_APP_STORE_LIVE === "true"}>
       {checkoutReturned && (
         <div className="mx-5 mt-5 rounded-sm bg-green-pale p-4 text-sm text-green-deep">
           <p role="status" className="font-bold">
