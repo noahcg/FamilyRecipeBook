@@ -4,15 +4,15 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import { ChefHat } from "lucide-react";
 import { EntryShell } from "@/components/layout/EntryShell";
-import { JoinShareableInvitationButton } from "@/components/members/JoinShareableInvitationButton";
+import { NameCaptureForm } from "@/components/onboarding/NameCaptureForm";
+import { SetupAccount } from "@/components/onboarding/SetupAccount";
 import { Button } from "@/components/ui";
-import { signOut } from "@/lib/actions/auth";
 import { lookupShareableInvitation } from "@/lib/actions/shareableInvitations";
 import { invitationAccessDescription } from "@/lib/collaborationCopy";
 import { getUser } from "@/lib/auth";
 import { getInvitationShareCard } from "@/lib/shareCard";
 import { InviteUnavailable } from "../../[token]/states";
-import { requireProfileName } from "@/lib/profileCompletion";
+import { getSetupProfile } from "@/lib/profileCompletion";
 
 const getInvitation = cache(lookupShareableInvitation);
 
@@ -44,7 +44,7 @@ export default async function ShareableInvitePage({ params }: { params: Promise<
     return <InviteUnavailable nextPath={nextPath} message="This invitation link has expired or is no longer available. Ask the cookbook keeper for a new link." />;
   }
 
-  if (user) await requireProfileName(user.id, nextPath);
+  const profile = user ? await getSetupProfile(user.id) : null;
 
   const roleLabel = invitation.role === "contributor" ? "contributor" : "family member";
   return (
@@ -70,12 +70,8 @@ export default async function ShareableInvitePage({ params }: { params: Promise<
         <p className="mb-5 text-sm text-ink-muted">Already a member? Your current access stays the same.</p>
         {user ? (
           <>
-            <p className="mb-5 text-sm text-ink-muted">Signed in as <strong>{user.email}</strong>. Use the button below to continue.</p>
-            <JoinShareableInvitationButton token={token} />
-            <form action={signOut} className="mt-4">
-              <input type="hidden" name="redirect_to" value={nextPath} />
-              <Button type="submit" variant="ghost" size="sm" className="min-h-11">Use a different account</Button>
-            </form>
+            <NameCaptureForm userId={user.id} initialName={profile?.name} returning={profile?.returning} destination={{ kind: "link", token }} />
+            <SetupAccount email={user.email} nextPath={nextPath} />
           </>
         ) : (
           <>

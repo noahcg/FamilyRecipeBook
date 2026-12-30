@@ -40,12 +40,10 @@ export function InviteUnavailable({
         <p className="mb-6 text-sm leading-relaxed text-ink-muted">
           {message}
         </p>
-        <Link
-          href={`/sign-in?next=${encodeURIComponent(nextPath)}`}
-          className="inline-flex"
-        >
-          <Button variant="primary">Open Home Cooked</Button>
-        </Link>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <Link href="/app" className="inline-flex min-h-12 items-center rounded-sm bg-green-deep px-5 font-bold text-ink-inverse">Open Home Cooked</Link>
+          <a href={nextPath} className="inline-flex min-h-11 items-center font-bold text-green-deep underline">Check invitation again</a>
+        </div>
       </div>
     </EntryShell>
   );
@@ -148,7 +146,7 @@ export function SignedOutCta({
         <p className="mt-5 text-center text-xs text-ink-soft">
           {invitation.ownerHasPlus === false
             ? "Already a member? Sign in to open the cookbook."
-            : "We will add you to the cookbook automatically once you sign in."}
+            : "After signing in, choose Join cookbook to accept the invitation."}
         </p>
       </div>
     </EntryShell>

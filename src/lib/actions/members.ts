@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { onboardingAccessError } from "@/lib/onboardingAccess";
+import { scheduleOnboardingPushes } from "@/lib/push/onboarding";
 import { randomBytes } from "crypto";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -183,11 +185,10 @@ export async function inviteMember(
   return { success: true, data: invitation };
 }
 
-export async function acceptInvitation(token: string): Promise<ActionResult<{ bookId: string }>> {
-  const user = await getUser();
-  if (!user) {
-    return { success: false, error: "Please sign in or create an account to accept this invitation." };
-  }
+export async function acceptInvitation(token: string, expectedUserId?: string): Promise<ActionResult<{ bookId: string }>> {
+  const user = await requireUser();
+  const accessError = await onboardingAccessError(user, expectedUserId);
+  if (accessError) return { success: false, error: accessError };
 
   // Recipient identity, owner limits, sharing status, and both writes are
   // checked atomically by the database using the authenticated user's session.
@@ -195,6 +196,7 @@ export async function acceptInvitation(token: string): Promise<ActionResult<{ bo
   const { data: bookId, error } = await supabase.rpc("accept_book_invitation", { invitation_token: token });
   if (error || !bookId) return { success: false, error: error?.message ?? "Could not accept this invitation. Please try again." };
 
+  scheduleOnboardingPushes();
   revalidatePath(`/app/books/${bookId}`);
   revalidatePath(`/app/books/${bookId}/members`);
   revalidatePath("/app");
@@ -213,13 +215,13 @@ export interface OnboardingInvitation {
 // onboarding so a new user can join instead of being forced to create a book.
 // RLS only lets keepers read book_invitations, so this uses the service client.
 export async function getPendingInvitationsForCurrentUser(): Promise<
-  OnboardingInvitation[]
+  OnboardingInvitation[] | null
 > {
   const user = await getUser();
   if (!user?.email) return [];
 
   const admin = createServiceClient();
-  const { data } = await admin
+  const { data, error } = await admin
     .from("book_invitations")
     .select(
       "token, book_id, role, created_at, recipe_books(title), inviter:profiles!book_invitations_invited_by_fkey(full_name)"
@@ -229,7 +231,7 @@ export async function getPendingInvitationsForCurrentUser(): Promise<
     .gte("expires_at", new Date().toISOString())
     .order("created_at", { ascending: false });
 
-  if (!data) return [];
+  if (error || !data) return null;
 
   const seen = new Set<string>();
   const invitations: OnboardingInvitation[] = [];

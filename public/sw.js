@@ -1,4 +1,4 @@
-const CACHE_NAME = "home-cooked-static-v5";
+const CACHE_NAME = "home-cooked-static-v6";
 const PRECACHE_URLS = [
   "/manifest.webmanifest",
   "/offline.html",
@@ -146,6 +146,7 @@ self.addEventListener("push", (event) => {
   const title = payload.title || "Home Cooked";
   const options = {
     body: payload.body || "You have a new admin alert.",
+    ...(typeof payload.tag === "string" ? { tag: payload.tag } : {}),
     icon: "/logo.png",
     badge: "/logo.png",
     data: {

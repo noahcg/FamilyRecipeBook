@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import type { SetupStatus } from "@/lib/admin/onboarding";
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useState, useTransition } from "react";
 import { Crown, Search, ShieldOff, Sparkles, Users } from "lucide-react";
@@ -10,13 +12,15 @@ import type { BillingTier } from "@/lib/entitlements";
 export interface AdminEntitlementRow {
   id: string;
   name: string;
+  status: SetupStatus;
+  statusLabel: string;
   email: string | null;
   tier: BillingTier;
   accessSources: string[];
   launchSignupNumber: number | null;
 }
 
-export function AdminEntitlements({ rows }: { rows: AdminEntitlementRow[] }) {
+export function AdminEntitlements({ rows, searching }: { rows: AdminEntitlementRow[]; searching: boolean }) {
   const router = useRouter();
   const headingId = useId();
   const [isPending, startTransition] = useTransition();
@@ -24,16 +28,18 @@ export function AdminEntitlements({ rows }: { rows: AdminEntitlementRow[] }) {
   const [confirming, setConfirming] = useState<AdminEntitlementRow | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [stage, setStage] = useState(searching ? "all" : "complete");
   const [filter, setFilter] = useState<"all" | BillingTier | "first50">("all");
   const [page, setPage] = useState(0);
   const pageSize = 6;
   const filteredRows = useMemo(() => {
     const search = query.trim().toLocaleLowerCase();
     return rows.filter((row) => (
-      (filter === "all" || (filter === "first50" ? row.launchSignupNumber !== null : row.tier === filter))
+      (stage === "all" || (stage === "complete" ? row.status === "complete" : row.status !== "complete"))
+      && (filter === "all" || (filter === "first50" ? row.launchSignupNumber !== null : row.tier === filter))
       && `${row.name} ${row.email ?? ""}`.toLocaleLowerCase().includes(search)
     ));
-  }, [rows, query, filter]);
+  }, [rows, query, filter, stage]);
   const currentPage = Math.min(page, Math.max(0, Math.ceil(filteredRows.length / pageSize) - 1));
   const visibleRows = filteredRows.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
 
@@ -69,14 +75,14 @@ export function AdminEntitlements({ rows }: { rows: AdminEntitlementRow[] }) {
       <div className="px-4 pb-4 pt-5 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id={headingId} className="text-2xl font-bold leading-tight text-green-deep" style={{ fontFamily: "var(--font-playfair)" }}>Account tiers</h2>
-          <Badge variant="sage">{rows.length} {rows.length === 1 ? "account" : "accounts"}</Badge>
+          <Badge variant="sage">{filteredRows.length} shown</Badge>
         </div>
         <p className="mt-1.5 text-sm text-ink-muted">
           Manage lifetime Plus access for your members.
         </p>
         {message && <p role="alert" className="mt-2 text-sm font-semibold text-danger">{message}</p>}
         {rows.length > 0 && (
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
             <div className="w-full sm:max-w-xs">
               <Input
                 type="search"
@@ -89,12 +95,22 @@ export function AdminEntitlements({ rows }: { rows: AdminEntitlementRow[] }) {
               />
             </div>
             <Select
+              aria-label="Account setup"
+              value={stage}
+              onChange={(event) => { setStage(event.target.value); setPage(0); }}
+              className="min-h-11 py-2 text-sm"
+            >
+              <option value="complete">Setup complete</option>
+              <option value="pending">Incomplete setup</option>
+              <option value="all">All setup stages</option>
+            </Select>
+            <Select
               aria-label="Filter accounts"
               value={filter}
               onChange={(event) => { setFilter(event.target.value as typeof filter); setPage(0); }}
               className="min-h-11 py-2 text-sm"
             >
-              <option value="all">All accounts</option>
+              <option value="all">All tiers</option>
               <option value="first50">First 50 signups</option>
               <option value="free">Free</option>
               <option value="plus">Plus</option>
@@ -112,7 +128,10 @@ export function AdminEntitlements({ rows }: { rows: AdminEntitlementRow[] }) {
           return (
             <li key={row.id} className="flex min-w-0 flex-col gap-3 bg-card p-4 sm:p-6">
               <div className="min-w-0">
-                <p className="truncate text-sm font-black text-ink">{row.name}</p>
+                <Link href={`/app/admin/users/${row.id}`} className="block truncate text-sm font-black text-green-deep hover:underline">
+                  {row.name || row.statusLabel}
+                </Link>
+                {row.name && row.status !== "complete" && <p className="text-xs font-semibold text-ink-muted">{row.statusLabel}</p>}
                 <p className="truncate text-xs text-ink-muted">{row.email ?? "No email on file"}</p>
                 {row.accessSources.length > 0 && <p className="text-xs text-ink-muted">{row.accessSources.join(" · ")}</p>}
                 {row.launchSignupNumber && <p className="text-xs font-bold text-green-deep">First 50 signup #{row.launchSignupNumber}</p>}
@@ -128,7 +147,7 @@ export function AdminEntitlements({ rows }: { rows: AdminEntitlementRow[] }) {
                   disabled={isPending || workingId === row.id}
                   loading={workingId === row.id}
                   className="min-h-11"
-                  aria-label={`${granted ? "Revoke lifetime Plus from" : "Grant lifetime Plus to"} ${row.name}`}
+                  aria-label={`${granted ? "Revoke lifetime Plus from" : "Grant lifetime Plus to"} ${row.name || row.email || row.id}`}
                   onClick={() => changeAccess(row)}
                 >
                   {granted ? <ShieldOff size={14} /> : <Crown size={14} />}
@@ -142,10 +161,10 @@ export function AdminEntitlements({ rows }: { rows: AdminEntitlementRow[] }) {
       ) : (
         <EmptyState
           icon={rows.length ? <Search size={26} aria-hidden="true" className="text-green-sage" /> : <Users size={26} aria-hidden="true" className="text-green-sage" />}
-          title={rows.length ? "No matching accounts" : "No accounts yet"}
-          description={rows.length ? "Try another name or email, or clear your filters." : "Accounts will appear here when people join."}
+          title={rows.length || searching ? "No matching accounts" : "No accounts yet"}
+          description={rows.length || searching ? "Try another name or email, or clear your filters." : "Accounts will appear here when people join."}
           className="border-t border-line-soft !py-8"
-          action={rows.length ? <Button type="button" variant="secondary" size="sm" className="min-h-11" onClick={() => { setQuery(""); setFilter("all"); setPage(0); }}>Clear filters</Button> : undefined}
+          action={rows.length ? <Button type="button" variant="secondary" size="sm" className="min-h-11" onClick={() => { setQuery(""); setFilter("all"); setStage("all"); setPage(0); }}>Clear filters</Button> : undefined}
         />
       )}
       {filteredRows.length > pageSize && (
@@ -164,7 +183,7 @@ export function AdminEntitlements({ rows }: { rows: AdminEntitlementRow[] }) {
         title="Revoke lifetime Plus access?"
       >
         <p className="text-sm leading-relaxed text-ink-muted">
-          {confirming?.name} will lose lifetime Plus access. Their account will use any active paid plan, or return to Free. Their recipes and cookbooks will remain intact.
+          {confirming?.name || confirming?.email || "This account"} will lose lifetime Plus access. Their account will use any active paid plan, or return to Free. Their recipes and cookbooks will remain intact.
         </p>
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button

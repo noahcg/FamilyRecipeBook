@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, BookOpen, Clock, Crown, Mail, ScrollText } from "lucide-react";
-import { requireAdmin } from "@/lib/admin";
+import { accountSetup } from "@/lib/admin/onboarding";
 import { createServiceClient } from "@/lib/supabase/service";
-import { isAdminEmail } from "@/lib/admin";
+import { requireAdmin, isAdminEmail } from "@/lib/admin";
 import { UserAccountControls } from "@/components/admin/UserAccountControls";
 import { BillingRefundControls } from "@/components/admin/BillingRefundControls";
 import { getRefundPreview, type RefundPreview } from "@/lib/billingRefund";
@@ -72,10 +72,11 @@ export default async function AdminUserDetailPage({ params }: Props) {
   const { id } = await params;
   const admin = createServiceClient();
 
-  const [{ data: profile }, { data: authData }, { count: recipeCount }, { data: membershipRows }, deletionImpact] =
+  const [{ data: profile }, { data: authData }, { data: completion, error: completionError }, { count: recipeCount }, { data: membershipRows }, deletionImpact] =
     await Promise.all([
       admin.from("profiles").select("full_name, avatar_url, known_for, created_at").eq("id", id).single(),
       admin.auth.admin.getUserById(id),
+      admin.from("onboarding_completions").select("method,completed_at").eq("user_id", id).maybeSingle(),
       admin.from("recipes").select("id", { count: "exact", head: true }).eq("created_by", id),
       admin
         .from("book_members")
@@ -86,6 +87,9 @@ export default async function AdminUserDetailPage({ params }: Props) {
 
   if (!profile) notFound();
 
+  const setup = accountSetup(profile.full_name,
+    authData?.user ? Boolean(authData.user.email_confirmed_at) : undefined,
+    completionError ? undefined : Boolean(completion));
   const email = authData?.user?.email ?? null;
   // A past timestamp is harmless to reinstate; treating any recorded ban as
   // reinstatable also avoids relying on a render-time clock in this RSC.
@@ -145,12 +149,17 @@ export default async function AdminUserDetailPage({ params }: Props) {
             User
           </p>
           <h1 className="mt-1 text-3xl font-black leading-tight text-ink">
-            {profile.full_name ?? "Unnamed profile"}
+            {setup.name || setup.statusLabel}
           </h1>
           <p className="mt-2 flex items-center gap-2 text-sm text-ink-muted">
             <Mail size={15} className="text-accent-cinnamon" />
             {email ?? "No email on file"}
           </p>
+          {setup.name && (
+            <p className="mt-2 text-sm font-semibold text-green-deep">
+              {setup.statusLabel}{completion?.completed_at ? ` · ${formatDate(completion.completed_at)}` : ""}
+            </p>
+          )}
           {profile.known_for ? (
             <p className="mt-1 text-sm text-ink-muted">Known for: {profile.known_for}</p>
           ) : null}
@@ -160,7 +169,7 @@ export default async function AdminUserDetailPage({ params }: Props) {
         <section className="grid gap-4 md:grid-cols-3">
           <SupportStat label="Cookbooks" value={memberships.length} icon={<BookOpen size={20} />} />
           <SupportStat label="Recipes authored" value={recipeCount ?? 0} icon={<ScrollText size={20} />} />
-          <SupportStat label="Joined" value={formatDate(profile.created_at)} icon={<Clock size={20} />} />
+          <SupportStat label="Account created" value={formatDate(profile.created_at)} icon={<Clock size={20} />} />
         </section>
 
         <section className="mt-6 grid gap-6 lg:grid-cols-2">

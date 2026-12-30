@@ -28,7 +28,7 @@ const readerId = "10000000-0000-4000-8000-000000000004";
 const adminId = "10000000-0000-4000-8000-000000000005";
 const validConfig = { bookId, slug: "holiday-recipes", title: "Holiday recipes", description: "A free collection for holiday gatherings.", coverStyle: covers.BOOK_COVER_COLORS[0].hex, published: true };
 
-function actionHarness({ user = { id: readerId }, admin = { id: adminId }, rpcError = null, deleteError = null } = {}) {
+function actionHarness({ user = { id: readerId }, admin = { id: adminId }, rpcError = null, deleteError = null, accessError = null } = {}) {
   const calls = [];
   const service = { rpc: async (name, args) => { calls.push({ type: "serviceRpc", name, args }); return { data: rpcError ? null : { id: collectionId, slug: args.collection_slug, published: args.make_published }, error: rpcError }; } };
   const client = {
@@ -44,6 +44,8 @@ function actionHarness({ user = { id: readerId }, admin = { id: adminId }, rpcEr
     },
   };
   const actions = load(actionsSource, {
+    "@/lib/onboardingAccess": { onboardingAccessError: async () => accessError },
+    "@/lib/push/onboarding": { scheduleOnboardingPushes: () => calls.push({ type: "scheduled" }) },
     zod: { z },
     "next/cache": { revalidatePath: (path, type) => calls.push({ revalidated: path, type }) },
     "@/lib/admin": { requireAdmin: async () => { calls.push({ type: "requireAdmin" }); if (!admin) throw new Error("Admin required"); return admin; } },
@@ -94,6 +96,13 @@ test("adding and removing collections require sign-in and never obtain service-r
   assert.equal((await add.actions.addOfficialCollection(collectionId)).success, true);
   assert.deepEqual(add.calls.find((call) => call.type === "clientRpc"), { type: "clientRpc", name: "join_official_collection", args: { target_collection_id: collectionId } });
   assert.equal(add.calls.some((call) => call.type === "createServiceClient"), false);
+  assert.equal(add.calls.filter((call) => call.type === "scheduled").length, 1);
+  const unnamed = actionHarness({ accessError: "Add your name" });
+  assert.equal((await unnamed.actions.addOfficialCollection(collectionId)).success, false);
+  assert.equal(unnamed.calls.some((call) => ["clientRpc", "scheduled"].includes(call.type)), false);
+  const unpublished = actionHarness({ rpcError: { message: "Unavailable" } });
+  assert.equal((await unpublished.actions.addOfficialCollection(collectionId)).success, false);
+  assert.equal(unpublished.calls.some((call) => call.type === "scheduled"), false);
   const remove = actionHarness();
   assert.equal((await remove.actions.removeOfficialCollection(collectionId)).success, true);
   assert.deepEqual(remove.calls.filter((call) => call.column), [{ column: "collection_id", value: collectionId }, { column: "user_id", value: readerId }]);

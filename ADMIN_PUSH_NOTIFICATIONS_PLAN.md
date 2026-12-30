@@ -1,5 +1,7 @@
 # Admin-Only Web Push Notifications — Implementation Plan
 
+> Historical plan. Version 1.5.0 moves signup alerts to the first completed setup. Follow the [current release guide](docs/onboarding-release.md) for the deployed design.
+
 ## Context
 
 The Home Cooked app currently has no way to alert the admin (`ADMIN_EMAILS`) in real time when something noteworthy happens. The user base is small enough that every new signup is meaningful, and unattended server errors silently rot. Email via Resend works but is laggy and easy to ignore.

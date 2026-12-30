@@ -1,5 +1,7 @@
 "use server";
 
+import { headers } from "next/headers";
+import { getSafeRedirectPath } from "./safeRedirect";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import type { Profile } from "./types";
@@ -17,7 +19,14 @@ export async function getUser() {
 
 export async function requireUser() {
   const user = await getUser();
-  if (!user) redirect("/sign-in");
+  if (!user) {
+    const requestHeaders = await headers();
+    const path = getSafeRedirectPath(requestHeaders.get("x-home-cooked-destination"), "");
+    if (requestHeaders.has("next-action") && /^\/(?:app|onboarding|complete-profile|invite|collections|r)(?:[/?]|$)/.test(path)) {
+      redirect(`/sign-in?next=${encodeURIComponent(path)}`);
+    }
+    redirect("/sign-in");
+  }
   return user;
 }
 

@@ -63,6 +63,10 @@ The seed is a small, manually maintained starting list, not a comprehensive or a
 
 Review Supabase Auth rate limits before changing them. OTP requests currently originate from server actions, so verify how Supabase attributes request IPs; do not trust arbitrary forwarded headers. Protect direct Auth API access as well as the app entry point. Do not enable CAPTCHA. Admin push alerts cover some server errors but are not a substitute for dedicated error monitoring; configure a monitoring service with sensitive data scrubbing and test alerts before launch.
 
+### Onboarding
+
+Use `npm run preview:onboarding` to try local signup, invite, collection and admin scenarios. The web and native apps share migration 054. See [onboarding verification and release](docs/onboarding-release.md) for the simulator, the notification worker and its separate scheduling step.
+
 ### Auth configuration
 
 Sign-in is passwordless: one screen takes an email address, Supabase emails a 6-digit code, and `verifyOtp` starts the session. Google OAuth is offered alongside it. Set the following in the Supabase dashboard:

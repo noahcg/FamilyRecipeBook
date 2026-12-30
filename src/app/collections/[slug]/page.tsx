@@ -4,13 +4,12 @@ import { getCollectionShareCard } from "@/lib/shareCard";
 import type { Metadata } from "next";
 import { cache } from "react";
 import { EntryShell } from "@/components/layout/EntryShell";
-import { Button } from "@/components/ui";
 import { CollectionBookPreview } from "@/components/collections/CollectionBookPreview";
-import { CollectionSubscriptionButton } from "@/components/collections/CollectionSubscriptionButton";
+import { NameCaptureForm } from "@/components/onboarding/NameCaptureForm";
+import { SetupAccount } from "@/components/onboarding/SetupAccount";
 import { getUser } from "@/lib/auth";
-import { signOut } from "@/lib/actions/auth";
 import { getOfficialCollectionChapters, getOfficialCollectionLibrary, getOfficialCollectionPreview } from "@/lib/officialCollections";
-import { requireProfileName } from "@/lib/profileCompletion";
+import { getSetupProfile } from "@/lib/profileCompletion";
 
 export const dynamic = "force-dynamic";
 const getPreview = cache(getOfficialCollectionPreview);
@@ -35,8 +34,11 @@ export default async function CollectionPreviewPage({ params }: { params: Promis
   const [collection, user] = await Promise.all([getPreview(slug), getUser()]);
   if (!collection) return <EntryShell title="This collection is unavailable." description="It may have been unpublished, or the link may have changed."><Link href={user ? "/app/bookshelf" : "/"} className="inline-flex min-h-11 items-center font-bold text-green-deep underline">{user ? "Go to my bookshelf" : "Home Cooked home"}</Link></EntryShell>;
   const nextPath = `/collections/${collection.slug}`;
-  if (user) await requireProfileName(user.id, nextPath);
-  const [chapters, library] = await Promise.all([getOfficialCollectionChapters(collection.slug), user ? getOfficialCollectionLibrary() : Promise.resolve([])]);
+  const [chapters, library, profile] = await Promise.all([
+    getOfficialCollectionChapters(collection.slug),
+    user ? getOfficialCollectionLibrary() : Promise.resolve([]),
+    user ? getSetupProfile(user.id) : null,
+  ]);
   const added = library.some((item) => item.id === collection.id);
   return (
     <EntryShell eyebrow="A free Home Cooked collection" title={collection.title} description={collection.description}
@@ -46,11 +48,13 @@ export default async function CollectionPreviewPage({ params }: { params: Promis
       <CollectionBookPreview collection={collection} chapters={chapters ?? []} chaptersUnavailable={chapters === null}>
         <p className="mb-4 text-sm leading-relaxed text-ink-muted">Enjoy this book’s recipes—we’ll handle all edits and updates. It’s a free extra, so you can still create your own cookbook.</p>
         {user ? <>
-          <p className="mb-3 break-words text-xs text-ink-muted">Signed in as <strong>{user.email}</strong>.</p>
-          <div className="flex flex-wrap items-center gap-2">
-            {added ? <div><p role="status" className="text-sm font-bold text-green-deep">Already on your bookshelf</p><Link href={`/app/collections/${collection.id}`} className="inline-flex min-h-12 items-center font-bold text-green-deep underline">Open cookbook</Link></div> : <CollectionSubscriptionButton collectionId={collection.id} />}
-            <form action={signOut}><input type="hidden" name="redirect_to" value={nextPath} /><Button type="submit" variant="ghost" size="sm" className="min-h-11">Use a different account</Button></form>
-          </div>
+          {added ? (
+            <div>
+              <p role="status" className="text-sm font-bold text-green-deep">Already on your bookshelf</p>
+              <Link href={`/app/collections/${collection.id}`} className="inline-flex min-h-12 items-center font-bold text-green-deep underline">Open cookbook</Link>
+            </div>
+          ) : <NameCaptureForm userId={user.id} initialName={profile?.name} returning={profile?.returning} destination={{ kind: "collection", id: collection.id }} />}
+          <SetupAccount email={user.email} nextPath={nextPath} />
         </> : <Link href={`/sign-in?next=${encodeURIComponent(nextPath)}`} className="inline-flex min-h-11 items-center font-bold text-green-deep underline">Sign in or create a free account</Link>}
       </CollectionBookPreview>
     </EntryShell>

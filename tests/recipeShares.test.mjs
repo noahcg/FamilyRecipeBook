@@ -29,6 +29,7 @@ function harness({ role = "family", author = "author", creator = "creator", user
   } };
   const exports = {};
   Function("require", "exports", compiled)((name) => {
+    if (name === "next/navigation" || name === "@/lib/profileCompletion") return {};
     if (name === "zod") return { z };
     if (name === "next/cache") return { revalidatePath: (path) => calls.push({ revalidated: path }) };
     if (name === "@/lib/auth") return { requireUser: async () => ({ id: user }) };
@@ -91,9 +92,12 @@ test("shared saves propagate atomic writer failure and never report a partial sa
         order: async () => ({data: table === "recipe_ingredients" ? [{item:"Flour"}] : [{body:"Mix",group_label:"Dough"}],error:null}),
       }; return builder;
     } };
-    const memberClient = { from() { return {select(){return this;},eq(){return this;},order:async()=>({data:[{book_id:bookId,role:"keeper"}],error:null})}; } };
+    const memberships = [];
+    const memberClient = { from() { return {select(){return this;},eq(){return this;},order:async()=>({data:memberships,error:null})}; } };
     const exports = {};
     Function("require", "exports", compiled)((name) => {
+      if(name === "next/navigation")return {redirect:(path)=>{throw new Error("redirect:"+path);}};
+      if(name === "@/lib/profileCompletion")return {requireProfileName:async()=>{}};
       if(name === "zod")return {z};
       if(name === "next/cache")return {revalidatePath(){}};
       if(name === "@/lib/auth")return {requireUser:async()=>({id:"member"})};
@@ -104,6 +108,9 @@ test("shared saves propagate atomic writer failure and never report a partial sa
       if(name === "@/lib/actions/recipes")return {createRecipe:async(book,input)=>{writes.push({book,input});return success?{success:true,data:{id:recipeId}}:{success:false,error:"Database write failed"};}};
       throw new Error(`Unexpected ${name}`);
     },exports);
+    await assert.rejects(exports.saveSharedRecipe(recipeId), { message: "redirect:/onboarding/create-book?recipe="+recipeId });
+    assert.equal(writes.length, 0);
+    memberships.push({book_id:bookId,role:"keeper"});
     const result=await exports.saveSharedRecipe(recipeId);
     assert.equal(result.success,success);
     if(!success)assert.equal(result.error,"Database write failed");

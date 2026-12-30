@@ -1,4 +1,7 @@
+import { preview } from "./preview.mjs";
+import { setupAdmin } from "./setup-admin.mjs";
 import { createServer } from "node:http";
+import { onboardingFixture, createPreviewBook } from "./onboarding.mjs";
 
 const sharedId = "00000000-0000-4000-8000-000000000010";
 const ownedId = "00000000-0000-4000-8000-000000000011";
@@ -49,7 +52,7 @@ async function deletionFixture(request, response, url, token, scenario) {
 
   switch (pathname) {
     case "/auth/v1/user":
-      return json(response, { id: deletionUser, email: "recipe-fixture@example.invalid", aud: "authenticated", app_metadata: {}, user_metadata: {} });
+      return json(response, { id: deletionUser, email: "recipe-fixture@example.invalid", email_confirmed_at: "2026-01-01T00:00:00Z", aud: "authenticated", app_metadata: {}, user_metadata: {} });
     case "/rest/v1/profiles":
       return rows([{ full_name: "Recipe Fixture", requires_profile_name: false }]);
     case "/rest/v1/billing_accounts":
@@ -83,11 +86,15 @@ async function deletionFixture(request, response, url, token, scenario) {
 
 createServer(async (request, response) => {
   response.setHeader("Access-Control-Allow-Origin", "*");
-  response.setHeader("Access-Control-Allow-Headers", "*");
+  response.setHeader("Access-Control-Allow-Headers", "authorization, apikey, x-client-info, accept-profile, content-profile, content-type, prefer, accept, range, x-supabase-api-version");
+  response.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, HEAD, OPTIONS");
   const url = new URL(request.url, "http://127.0.0.1");
   const { pathname, searchParams } = url;
   if (request.method === "OPTIONS" || pathname === "/health") return response.writeHead(204).end();
 
+  if (pathname === "/preview" && process.env.ONBOARDING_PREVIEW === "1") return preview(response, url);
+  if (await onboardingFixture(request, response, url)) return;
+  if (setupAdmin(request, response, url)) return;
   const authorization = request.headers.authorization ?? "";
   const deletion = /^Bearer (delete-(normal|failure|revoked)-[a-f0-9-]+)$/.exec(authorization);
   if (deletion) return deletionFixture(request, response, url, deletion[1], deletion[2]);
@@ -97,7 +104,10 @@ createServer(async (request, response) => {
   if (insert && authorization === "Bearer smoke-server-key") {
     let body = "";
     for await (const chunk of request) body += chunk;
-    const { owner_id: owner, title } = JSON.parse(body);
+    const data = JSON.parse(body);
+    const preview = createPreviewBook(data);
+    if (preview) return json(response, preview, 201);
+    const { owner_id: owner, title } = data;
     if (owner.endsWith("4")) return json(response, { code: "P0001", message: "COOKBOOK_LIMIT_REACHED" }, 400);
     if (owner.endsWith("7")) return json(response, { code: "42501", message: "Cookbook creation was denied." }, 403);
     if (owner.endsWith("1") || owner.endsWith("3")) return json(response, cookbook(createdId, owner, title), 201);
@@ -107,7 +117,7 @@ createServer(async (request, response) => {
   if (!id) return json(response, { message: "Fixture session required" }, 401);
   const userId = `00000000-0000-4000-8000-00000000000${id}`;
   if (pathname === "/auth/v1/user") {
-    return json(response, { id: userId, email: "fixture@example.invalid", aud: "authenticated", app_metadata: {}, user_metadata: {} });
+    return json(response, { id: userId, email: "fixture@example.invalid", email_confirmed_at: "2026-01-01T00:00:00Z", aud: "authenticated", app_metadata: {}, user_metadata: {} });
   }
   if (pathname === "/rest/v1/profiles") return json(response, [{ full_name: "Cookbook Fixture", requires_profile_name: false }]);
   if (pathname === "/rest/v1/billing_accounts") {

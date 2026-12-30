@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { z } from "zod";
+import { getSetupProfile } from "@/lib/profileCompletion";
+import { SetupAccount } from "@/components/onboarding/SetupAccount";
 import { Pencil, Sparkles, Users } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { CreateBookForm } from "@/components/book/CreateBookForm";
@@ -27,12 +30,15 @@ const TIPS = [
   },
 ];
 
-export default async function CreateBookPage() {
+export default async function CreateBookPage({ searchParams }: { searchParams: Promise<{ recipe?: string }> }) {
+  const { recipe } = await searchParams;
+  const returnToRecipe = z.uuid().safeParse(recipe).data;
   const user = await requireUser();
-  const [books, supabase, billing] = await Promise.all([
+  const [books, supabase, billing, { name, returning }] = await Promise.all([
     getUserBooks(),
     createClient(),
     getEffectiveEntitlements(user.id),
+    getSetupProfile(user.id),
   ]);
 
   const { data: settings } = await supabase
@@ -49,6 +55,7 @@ export default async function CreateBookPage() {
       ? defaultBookId
       : books[0]?.id ?? null;
 
+  const onboarding = !books.length || !name;
   const content = (
     <div className="px-4 py-8 sm:px-5 lg:px-8">
       <div className="mb-7 border-b border-line-soft pb-6">
@@ -59,14 +66,18 @@ export default async function CreateBookPage() {
           Create a cookbook
         </h1>
         <p className="mt-2 max-w-prose text-sm text-ink-muted">
-          Give it a name and a cover that feel like home. You can keep adding
-          recipes and decide when it&rsquo;s ready to share.
+          {returnToRecipe
+            ? "Once your cookbook is ready, you’ll return to the recipe to save it."
+            : "Choose a title now. You can change the cover and invite family anytime."}
         </p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-8">
         <div className="rounded-xl border border-line-soft bg-card p-5 sm:p-6">
-          <CreateBookForm plan={billing.plan} userId={user.id} />
+          <CreateBookForm plan={billing.plan} userId={user.id} compact={onboarding} initialName={onboarding && !returning ? name : undefined} returnToRecipe={returnToRecipe} />
+          {onboarding && (
+            <SetupAccount email={user.email} billing={billing} nextPath={returnToRecipe ? `/onboarding/create-book?recipe=${returnToRecipe}` : "/onboarding/create-book"} />
+          )}
         </div>
 
         <aside>

@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import type { SetupStatus } from "@/lib/admin/onboarding";
 import { useMemo, useState, useTransition } from "react";
 import { Check, Clock, Search, Send, UserPlus, Users } from "lucide-react";
-import { Badge, Button, Card, Dialog, EmptyState, Input } from "@/components/ui";
+import { Badge, Button, Card, Dialog, EmptyState, Input, Select } from "@/components/ui";
 import { inviteUserToBook } from "@/lib/actions/admin";
 
 export interface AdminProfileOption {
   id: string;
   name: string;
   email: string | null;
+  status: SetupStatus;
+  statusLabel: string;
 }
 
 export interface AdminCookbookOption {
@@ -19,6 +22,8 @@ export interface AdminCookbookOption {
 
 interface Props {
   profiles: AdminProfileOption[];
+  searching: boolean;
+  unavailable: boolean;
   cookbooks: AdminCookbookOption[];
   /** `${bookId}:${userId}` for every existing membership (includes owners). */
   memberships: string[];
@@ -35,7 +40,10 @@ const ROLES: { value: ShareRole; label: string; hint: string }[] = [
 
 type BookStatus = "member" | "invited" | null;
 
-export function AdminShareProfiles({ profiles, cookbooks, memberships, pendingInvites }: Props) {
+export function AdminShareProfiles({ profiles, cookbooks, memberships, pendingInvites, searching, unavailable }: Props) {
+  const [stage, setStage] = useState(searching ? "all" : "complete");
+  const visible = profiles.filter((row) => stage === "all" ||
+    (stage === "complete" ? row.status === "complete" : row.status !== "complete"));
   const [activeProfile, setActiveProfile] = useState<AdminProfileOption | null>(null);
   // Invitations sent during this session, so the modal reflects them immediately.
   const [invitedNow, setInvitedNow] = useState<Set<string>>(new Set());
@@ -56,18 +64,25 @@ export function AdminShareProfiles({ profiles, cookbooks, memberships, pendingIn
       <div className="shrink-0 border-b border-line-soft px-4 pb-4 pt-5 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-2xl font-bold leading-tight text-green-deep">Profiles</h2>
-          <Badge variant="sage">{profiles.length} shown</Badge>
+          <Badge variant="sage">{visible.length} shown</Badge>
         </div>
         <p className="mt-1.5 text-sm text-ink-muted">
           Invite people to a cookbook you keep. They choose to accept before it joins their shelf.
         </p>
+        <Select aria-label="Profile setup" value={stage} onChange={(event) => setStage(event.target.value)} className="mt-3 min-h-11 text-sm">
+          <option value="complete">Setup complete</option>
+          <option value="pending">Incomplete setup</option>
+          <option value="all">All setup stages</option>
+        </Select>
       </div>
 
       <div role="region" aria-label="Profiles" tabIndex={0} className="min-h-0 flex-1 divide-y divide-line-soft overflow-y-auto">
-        {profiles.length === 0 ? (
-          <EmptyState icon={<Users size={24} aria-hidden="true" className="text-green-sage" />} title="No profiles found" description="Try another search to find a profile." className="!py-8" />
+        {unavailable ? (
+          <p role="alert" className="p-4 text-sm text-danger">Profiles could not be loaded. Please try again.</p>
+        ) : visible.length === 0 ? (
+          <EmptyState icon={<Users size={24} aria-hidden="true" className="text-green-sage" />} title="No profiles found" description="Try another setup stage or search by name or email." className="!py-8" />
         ) : (
-          profiles.map((profile) => (
+          visible.map((profile) => (
             <div
               key={profile.id}
               className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6"
@@ -78,8 +93,9 @@ export function AdminShareProfiles({ profiles, cookbooks, memberships, pendingIn
                   className="block min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-deep hover:underline"
                 >
                   <p className="truncate text-sm font-bold text-green-deep">
-                    {profile.name || "Unnamed profile"}
+                    {profile.name || profile.statusLabel}
                   </p>
+                  {profile.name && profile.status !== "complete" && <p className="text-xs font-semibold text-ink-muted">{profile.statusLabel}</p>}
                   <p className="mt-0.5 truncate text-xs text-ink-muted">
                     {profile.email ?? profile.id}
                   </p>

@@ -12,7 +12,6 @@ import {
 } from "@/lib/otp";
 import { emailEntrySchema, otpCodeSchema } from "@/lib/validators/auth";
 import { recordFirstSignIn } from "@/lib/analytics/recordFirstSignIn";
-import { requireProfileName } from "@/lib/profileCompletion";
 import { supportEmail } from "@/lib/support";
 
 /**
@@ -140,7 +139,7 @@ export async function verifyEmailOtp(
     };
   }
 
-  const { data, error } = await supabase.auth.verifyOtp({
+  const { error } = await supabase.auth.verifyOtp({
     email: parsedEmail.data.email,
     token: parsedToken.data.code,
     type: "email",
@@ -148,7 +147,6 @@ export async function verifyEmailOtp(
   if (error) return { success: false, ...describeVerifyError(error) };
   await recordFirstSignIn(supabase);
   const nextPath = getSafeRedirectPath(redirectTo, "/app");
-  if (data.user) await requireProfileName(data.user.id, nextPath);
   redirect(nextPath);
 }
 

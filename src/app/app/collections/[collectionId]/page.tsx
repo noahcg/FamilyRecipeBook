@@ -29,6 +29,6 @@ export default async function CollectionPage({ params, searchParams }: {
       <p className="mt-3 text-sm text-ink-muted">This collection is currently unavailable. You can keep it on your bookshelf for when it returns, or remove it.</p>
       <Link href="/app/bookshelf" className="mt-4 inline-flex min-h-11 items-center font-bold text-green-deep underline">Back to my bookshelf</Link>
     </Card></div>
-    <div className="border-t border-line-soft px-5 py-6 sm:px-8"><p className="mb-3 text-sm text-ink-muted">Removing this collection only removes it from your bookshelf.</p><CollectionSubscriptionButton collectionId={collectionId} remove removeHref={removeHref} /></div>
+    <div className="border-t border-line-soft px-5 py-6 sm:px-8"><p className="mb-3 text-sm text-ink-muted">Removing this collection only removes it from your bookshelf.</p><CollectionSubscriptionButton collectionId={collectionId} removeHref={removeHref} /></div>
   </AppShell>;
 }

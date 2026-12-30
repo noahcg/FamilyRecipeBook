@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { accountChangeError } from "@/lib/onboardingAccess";
 import { requireUser } from "@/lib/auth";
 import { profileNameSchema } from "@/lib/validators/profile";
 import type { ActionResult } from "@/lib/types";
@@ -15,8 +16,10 @@ const PLACEHOLDER_HOUSEHOLD_NAME = "My Household";
  * Sign-in no longer collects a name, so this is the only place it gets set
  * for anyone who arrives by email code.
  */
-export async function setProfileName(fullName: string): Promise<ActionResult> {
+export async function setProfileName(fullName: string, expectedUserId?: string): Promise<ActionResult> {
   const user = await requireUser();
+  const changed = accountChangeError(user, expectedUserId);
+  if (changed) return { success: false, error: changed };
 
   const parsed = profileNameSchema.safeParse({ full_name: fullName });
   if (!parsed.success) {
@@ -32,8 +35,7 @@ export async function setProfileName(fullName: string): Promise<ActionResult> {
     .eq("id", user.id)
     .select("id")
     .maybeSingle();
-  if (error) return { success: false, error: error.message };
-  if (!updatedProfile) return { success: false, error: "We couldn't save your name. Please try again." };
+  if (error || !updatedProfile) return { success: false, error: "We couldn't save your name. Please try again." };
 
   // Auth emails greet people by `user_metadata.full_name`, so keep it in step.
   // A `data`-only update sends no confirmation email.
@@ -47,7 +49,6 @@ export async function setProfileName(fullName: string): Promise<ActionResult> {
     .eq("owner_id", user.id)
     .eq("name", PLACEHOLDER_HOUSEHOLD_NAME);
 
-  revalidatePath("/onboarding");
   revalidatePath("/app/settings");
 
   return { success: true, data: undefined };

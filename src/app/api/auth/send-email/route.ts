@@ -11,7 +11,8 @@ import {
   sendEmail,
 } from "@/lib/email/sendEmail";
 import { notifyAdminOfError } from "@/lib/admin-error";
-import { notifyAdminOfNewSignup } from "@/lib/push/sendAdminPush";
+import { isValidDisplayName } from "@/lib/validators/profile";
+import { getEmailDestination } from "@/lib/safeRedirect";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,30 +53,26 @@ function buildConfirmationUrl(
   }
 
   const params = new URLSearchParams({ token_hash: tokenHash, type });
-  if (redirectTo) params.set("redirect_to", redirectTo);
+  if (redirectTo) params.set("redirect_to", getEmailDestination(redirectTo, new URL(siteUrl).origin));
   return `${siteUrl.replace(/\/$/, "")}/auth/confirm?${params.toString()}`;
 }
 
-function fail(stage: string, error: unknown, status = 500) {
-  const message = error instanceof Error ? error.message : String(error);
-  console.error(`[send-email-hook] ${stage} failed:`, message);
-  notifyAdminOfError(`send-email-hook:${stage}`, error);
-  return NextResponse.json(
-    { error: `${stage} failed`, detail: message },
-    { status }
-  );
+function fail(stage: string, status = 500) {
+  // Provider errors can include recipient addresses or confirmation links.
+  notifyAdminOfError(`send-email-hook:${stage}`, new Error("Authentication email could not be sent."));
+  return NextResponse.json({ error: `${stage} failed` }, { status });
 }
 
 export async function POST(request: NextRequest) {
   const rawSecret = process.env.SEND_EMAIL_HOOK_SECRET;
   if (!rawSecret) {
-    return fail("config", "SEND_EMAIL_HOOK_SECRET is not set", 500);
+    return fail("hook-config");
   }
   if (!process.env.RESEND_API_KEY) {
-    return fail("config", "RESEND_API_KEY is not set", 500);
+    return fail("provider-config");
   }
   if (!process.env.EMAIL_FROM) {
-    return fail("config", "EMAIL_FROM is not set", 500);
+    return fail("sender-config");
   }
 
   // Supabase issues secrets prefixed with `v1,whsec_<base64>`.
@@ -89,7 +86,7 @@ export async function POST(request: NextRequest) {
   };
 
   if (!headers["webhook-id"] || !headers["webhook-signature"]) {
-    return fail("verify", "Missing webhook headers", 400);
+    return fail("verify", 400);
   }
 
   const rawBody = await request.text();
@@ -98,14 +95,14 @@ export async function POST(request: NextRequest) {
   try {
     const wh = new Webhook(secret);
     payload = wh.verify(rawBody, headers) as SupabaseSendEmailPayload;
-  } catch (error) {
-    return fail("verify", error, 401);
+  } catch {
+    return fail("verify", 401);
   }
 
   const { user, email_data } = payload;
-  if (!user?.email) return fail("payload", "Missing user.email", 400);
+  if (!user?.email) return fail("payload", 400);
   if (!email_data?.email_action_type) {
-    return fail("payload", "Missing email_action_type", 400);
+    return fail("payload", 400);
   }
 
   // Always use our app base URL — `email_data.site_url` is whatever is set in
@@ -114,8 +111,8 @@ export async function POST(request: NextRequest) {
   let siteUrl: string;
   try {
     siteUrl = getAppBaseUrl();
-  } catch (error) {
-    return fail("config", error, 500);
+  } catch {
+    return fail("site-config");
   }
   let logoUrl: string | undefined;
   try {
@@ -123,13 +120,9 @@ export async function POST(request: NextRequest) {
   } catch {
     logoUrl = undefined; // template falls back to text wordmark
   }
-  const fullName = user.user_metadata?.full_name ?? null;
+  const suppliedName = user.user_metadata?.full_name;
+  const fullName = isValidDisplayName(suppliedName) ? suppliedName.trim() : null;
   const actionType = email_data.email_action_type;
-
-  console.log("[send-email-hook] handling", {
-    actionType,
-    to: user.email,
-  });
 
   try {
     if (actionType === "signup") {
@@ -147,7 +140,6 @@ export async function POST(request: NextRequest) {
         logoUrl,
       });
       await sendEmail({ to: user.email, subject, html, text });
-      await notifyAdminOfNewSignup({ email: user.email, fullName }).catch(() => {});
       return NextResponse.json({ ok: true });
     }
 
@@ -172,7 +164,7 @@ export async function POST(request: NextRequest) {
     });
     await sendEmail({ to: user.email, subject, html, text });
     return NextResponse.json({ ok: true });
-  } catch (error) {
-    return fail(`send(${actionType})`, error, 500);
+  } catch {
+    return fail(`send(${actionType})`);
   }
 }

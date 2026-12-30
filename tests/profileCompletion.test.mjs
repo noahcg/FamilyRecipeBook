@@ -2,9 +2,16 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
+import { z } from "zod";
 
 const source = await readFile(new URL("../src/lib/profileCompletion.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+
+const validator = {};
+const validatorSource = await readFile(new URL("../src/lib/validators/profile.ts", import.meta.url), "utf8");
+Function("require", "exports", ts.transpileModule(validatorSource, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText)(() => ({ z }), validator);
 
 function loadProfileCheck(result) {
   const calls = [];
@@ -14,6 +21,7 @@ function loadProfileCheck(result) {
   } }) }) }) };
   const exports = {};
   Function("require", "exports", compiled)((name) => {
+    if (name === "@/lib/validators/profile") return validator;
     if (name === "server-only") return {};
     if (name === "next/navigation") return { redirect: (path) => { throw new Error(`redirect:${path}`); } };
     if (name === "@/lib/supabase/server") return { createClient: async () => supabase };
@@ -39,11 +47,11 @@ test("unnamed users are directed to complete their profile with their destinatio
   }
 });
 
-test("existing unnamed users can continue without a new requirement", async () => {
-  for (const full_name of [null, "", "  "]) {
+test("legacy accounts must repair invalid names even with the old exemption", async () => {
+  for (const full_name of [null, "", "  ", "\u200b", "Unnamed profile", "UNNAMED  PROFILE", "a".repeat(101)]) {
     const check = loadProfileCheck({ data: { full_name, requires_profile_name: false }, error: null });
-    assert.equal(await check.needsProfileName("existing-user"), false);
-    await check.requireProfileName("existing-user", "/app");
+    assert.equal(await check.needsProfileName("existing-user"), true);
+    await assert.rejects(check.requireProfileName("existing-user", "/app"), /redirect:\/complete-profile/);
   }
 });
 

@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { onboardingAccessError } from "@/lib/onboardingAccess";
+import { scheduleOnboardingPushes } from "@/lib/push/onboarding";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/admin";
 import { requireUser } from "@/lib/auth";
@@ -35,12 +37,16 @@ export async function configureOfficialCollection(input: ConfigureCollectionInpu
   return { success: true, data: { id: collection.id, slug: collection.slug, published: collection.published } };
 }
 
-export async function addOfficialCollection(collectionId: string): Promise<ActionResult> {
-  await requireUser();
+export async function addOfficialCollection(collectionId: string, expectedUserId?: string): Promise<ActionResult> {
+  const user = await requireUser();
   if (!z.uuid().safeParse(collectionId).success) return { success: false, error: "Collection unavailable." };
+  const accessError = await onboardingAccessError(user, expectedUserId);
+  if (accessError) return { success: false, error: accessError };
+
   const client = await createClient();
   const { error } = await client.rpc("join_official_collection", { target_collection_id: collectionId });
   if (error) return { success: false, error: "This collection is no longer available. Refresh the page and try again." };
+  scheduleOnboardingPushes();
   revalidatePath("/app", "layout");
   return { success: true, data: undefined };
 }

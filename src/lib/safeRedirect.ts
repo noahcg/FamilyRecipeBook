@@ -16,7 +16,7 @@ export function getSafeRedirectPath(
   if (!value) return fallback;
 
   // A newline lets a crafted value smuggle a second header on some stacks.
-  if (/[\n\r]/.test(value)) return fallback;
+  if (/[\n\r\t]/.test(value)) return fallback;
 
   if (value.startsWith("/")) {
     // `//evil.com` is protocol-relative, and browsers normalise the backslash
@@ -30,11 +30,26 @@ export function getSafeRedirectPath(
       const url = new URL(value);
       // Deliberately drops the hash — it is never needed and only widens what
       // an attacker can smuggle through.
-      if (url.origin === origin) return `${url.pathname}${url.search}`;
+      if (url.origin === origin && !url.pathname.startsWith("//")) return url.pathname + url.search;
     } catch {
       return fallback;
     }
   }
 
   return fallback;
+}
+
+// Supabase can echo the entire emailRedirectTo callback into the signed hook.
+// Unwrap that one known callback, never an arbitrary URL or another auth loop.
+export function getEmailDestination(value: string | null, origin: string): string {
+  const fallback = "/app";
+  const url = new URL(getSafeRedirectPath(value, fallback, origin), origin);
+  if (url.origin !== origin) return fallback;
+  const next = url.pathname.replace(/\/+$/, "") === "/auth/confirm"
+    ? getSafeRedirectPath(url.searchParams.get("redirect_to") ?? url.searchParams.get("next"), fallback, origin)
+    : url.pathname + url.search;
+  const destination = new URL(next, origin);
+  if (destination.origin !== origin || destination.pathname.startsWith("/auth/") ||
+      destination.pathname.startsWith("//")) return fallback;
+  return destination.pathname + destination.search;
 }

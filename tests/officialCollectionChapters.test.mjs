@@ -12,7 +12,7 @@ test('public collection chapters expose only ordered counts from published sourc
   await db.exec(`
     create role anon; create role authenticated; create role service_role bypassrls; create role supabase_auth_admin;
     create schema auth; create schema storage;
-    create table auth.users(id uuid primary key,email text,created_at timestamptz not null default now(),raw_user_meta_data jsonb default '{}');
+    create table auth.users(id uuid primary key,email text,created_at timestamptz not null default now(),email_confirmed_at timestamptz,raw_user_meta_data jsonb default '{}');
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     create function auth.role() returns text language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claim.role',true),''),current_user::text) $$;
     create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
@@ -41,7 +41,7 @@ test('public collection chapters expose only ordered counts from published sourc
   const service = fn => as(null, fn, 'service_role');
   async function user() {
     const id = randomUUID();
-    await db.query('insert into auth.users(id,email) values ($1,$2)', [id, `${id}@example.com`]);
+    await db.query('insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values ($1,$2,now(),$3)', [id, `${id}@example.com`, { full_name: 'Test Cook' }]);
     return id;
   }
   async function book(owner) {

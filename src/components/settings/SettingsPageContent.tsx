@@ -119,7 +119,7 @@ export function GlobalSettingsPageContent({
               <UnitPreferencesForm />
             </div>
           </section>
-          {billing.plan === "plus" && <section className="scroll-mt-6 border-b border-line-soft pb-8">
+          <section className="scroll-mt-6 border-b border-line-soft pb-8">
             <div className="mb-4 flex items-baseline gap-4">
               <h2
                 className="text-2xl font-bold leading-tight text-green-deep"
@@ -159,19 +159,12 @@ export function GlobalSettingsPageContent({
                 </div>
               </div>
 
-              {/* Signing in by email code collects no name, and anyone who
-                  joined straight from an invite never passes through
-                  /onboarding — so this is their only chance to set one. */}
-              {!profile.full_name?.trim() && (
-                <div className="mt-5 border-t border-line-soft pt-5">
-                  <p className="mb-4 text-sm leading-relaxed text-ink-muted">
-                    Add your name so family members can tell who added a recipe.
-                  </p>
-                  <NameCaptureForm />
-                </div>
-              )}
+              <details className="mt-5 border-t border-line-soft pt-3">
+                <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold text-green-deep">Edit name</summary>
+                <NameCaptureForm userId={profile.id} initialName={profile.full_name ?? ""} />
+              </details>
             </div>
-          </section>}
+          </section>
 
           <section className="scroll-mt-6 border-b border-line-soft pb-8">
             <div className="mb-4 flex items-baseline gap-4">

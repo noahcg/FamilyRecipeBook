@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { EntryShell } from "@/components/layout/EntryShell";
 import { NameCaptureForm } from "@/components/onboarding/NameCaptureForm";
-import { Button } from "@/components/ui";
-import { signOut } from "@/lib/actions/auth";
+import { SetupAccount } from "@/components/onboarding/SetupAccount";
+import { getEffectiveEntitlements } from "@/lib/entitlements";
 import { requireUser } from "@/lib/auth";
 import { needsProfileName } from "@/lib/profileCompletion";
 import { getSafeRedirectPath } from "@/lib/safeRedirect";
@@ -14,17 +14,16 @@ export default async function CompleteProfilePage({ searchParams }: { searchPara
   const nextPath = candidate.split("?")[0].replace(/\/+$/, "") === "/complete-profile" ? "/app" : candidate;
   if (!await needsProfileName(user.id)) redirect(nextPath);
 
+  const billing = await getEffectiveEntitlements(user.id).catch(() => null);
   return (
     <EntryShell
       eyebrow="Welcome to Home Cooked"
       title="What should we call you?"
-      description="Add the name your family will see. You can change it later in your profile."
+      description="You can change your name later in Settings."
       maxWidth="md"
     >
-      <NameCaptureForm submitLabel="Continue" nextPath={nextPath} />
-      <form action={signOut} className="mt-4">
-        <Button type="submit" variant="ghost" size="sm">Use a different account</Button>
-      </form>
+      <NameCaptureForm userId={user.id} destination={{ kind: "continue", nextPath }} />
+      <SetupAccount email={user.email} nextPath={nextPath} billing={billing} />
     </EntryShell>
   );
 }

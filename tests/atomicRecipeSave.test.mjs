@@ -10,7 +10,7 @@ test('recipe saves are atomic and retain authenticated permissions', async t => 
   await db.exec(`
     create role anon; create role authenticated; create role service_role bypassrls; create role supabase_auth_admin;
     create schema auth; create schema storage;
-    create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}');
+    create table auth.users(id uuid primary key,email text,created_at timestamptz not null default now(),email_confirmed_at timestamptz,raw_user_meta_data jsonb default '{}');
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     create function auth.role() returns text language sql stable as $$ select current_user::text $$;
     create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
@@ -26,7 +26,7 @@ test('recipe saves are atomic and retain authenticated permissions', async t => 
     try { await db.exec(sql); } catch(error) { throw new Error(`Migration ${file}: ${error.message}`,{cause:error}); }
   }
   await db.exec('grant usage on schema public to anon,authenticated,service_role; grant select,insert,update,delete on all tables in schema public,storage to anon,authenticated,service_role;');
-  async function user() { const id=randomUUID(); await db.query('insert into auth.users(id,email) values ($1,$2)',[id,`${id}@example.com`]); return id; }
+  async function user() { const id=randomUUID(); await db.query('insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values ($1,$2,now(),$3)',[id,`${id}@example.com`, { full_name: 'Test Cook' }]); return id; }
   async function as(id,fn,role=id?'authenticated':'anon') {
     await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);
     await db.exec(`set role ${role}`);
