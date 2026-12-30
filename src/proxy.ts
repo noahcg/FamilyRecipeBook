@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
+import { getSafeRedirectPath } from "@/lib/safeRedirect";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -18,6 +19,15 @@ export async function proxy(request: NextRequest) {
   if (/^\/(?:_next\/static|_next\/image|favicon\.ico|\.well-known\/apple-app-site-association)/.test(pathname)
       || /\.(?:svg|png|jpg|jpeg|gif|webp)$/.test(pathname)) return NextResponse.next({ request });
 
+  // A layout has no pathname prop. Pass the actual protected destination to
+  // the returning-user name prompt, overriding any caller-supplied value.
+  const appRoute = pathname === "/app" || pathname.startsWith("/app/");
+  const destination = pathname + request.nextUrl.search;
+  const protectedPage = appRoute || pathname.startsWith("/onboarding") || pathname === "/complete-profile";
+  const protectedAction = request.method === "POST" && request.headers.has("next-action")
+    && (protectedPage || /^\/(?:invite|collections|r)\//.test(pathname));
+  request.headers.delete("x-home-cooked-destination");
+  if (appRoute || protectedAction) request.headers.set("x-home-cooked-destination", destination);
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -45,20 +55,20 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Redirect unauthenticated users away from protected routes
-  if (!user && (pathname.startsWith("/app") || pathname.startsWith("/onboarding"))) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/sign-in";
-    url.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
-    return NextResponse.redirect(url);
+  // Server Actions use requireUser's framework redirect. An HTTP redirect
+  // here would return HTML to a client expecting a server action response.
+  if (!user && protectedPage && !protectedAction) {
+    const url = new URL("/sign-in", request.url);
+    url.searchParams.set("next", destination);
+    return NextResponse.redirect(url, request.method === "POST" ? 303 : 307);
   }
 
   // Redirect authenticated users away from auth pages
   if (user && pathname === "/sign-in") {
-    const url = request.nextUrl.clone();
-    const nextPath = request.nextUrl.searchParams.get("next");
-    url.pathname = nextPath?.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/app";
-    url.search = "";
+    const params = request.nextUrl.searchParams;
+    const fallback = params.get("plan") === "plus" ? "/pricing?upgrade=1" : "/app";
+    const url = new URL(getSafeRedirectPath(params.get("next"), fallback), request.url);
+    if (url.pathname === "/sign-in") return NextResponse.redirect(new URL(fallback, request.url));
     return NextResponse.redirect(url);
   }
 

@@ -144,9 +144,9 @@ export function PushSubscriptionToggle() {
             {status === "unsupported" && "On iPhone, open Home Cooked from your Home Screen to enable notifications."}
             {status === "unconfigured" && "Notification delivery is not configured on the server."}
             {status === "denied" && "Allow notifications for Home Cooked in your device settings, then reopen the app."}
-            {status === "idle" && "Get notified for new signups and server errors."}
+            {status === "idle" && "Get alerts when members finish setup or a server error occurs."}
             {status === "repair" && "Reconnect this device to restore notification delivery."}
-            {status === "subscribed" && "New signups and server errors will notify this device."}
+            {status === "subscribed" && "This device is subscribed to completed setups and server errors."}
           </p>
           {message && <p role="status" className="mt-2 text-sm font-semibold text-ink">{message}</p>}
         </div>

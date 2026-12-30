@@ -29,6 +29,11 @@ export default defineConfig({
       STRIPE_SECRET_KEY: "",
       STRIPE_PLUS_ANNUAL_PRICE_ID: "",
       RESEND_API_KEY: "",
+      ADMIN_EMAILS: "admin@example.invalid",
+      VAPID_PUBLIC_KEY: "",
+      VAPID_PRIVATE_KEY: "",
+      ONBOARDING_PUSH_ENABLED: "false",
+      ONBOARDING_WORKER_SECRET: "",
     },
   }],
 });

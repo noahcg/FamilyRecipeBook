@@ -4,6 +4,7 @@ import { RecipeForm } from "@/components/recipe/RecipeForm";
 import { getAISettings } from "@/lib/actions/aiSettings";
 import { listCategories } from "@/lib/actions/categories";
 import { getEffectiveEntitlements } from "@/lib/entitlements";
+import { requireProfileName } from "@/lib/profileCompletion";
 import { requireUser } from "@/lib/auth";
 import { EntryShell } from "@/components/layout/EntryShell";
 import { AccountProvider } from "@/lib/context/AccountContext";
@@ -18,6 +19,7 @@ export default async function AddFirstRecipePage({ searchParams }: Props) {
   const { bookId } = await searchParams;
   if (!bookId) redirect("/onboarding/create-book");
   const user = await requireUser();
+  await requireProfileName(user.id, `/onboarding/add-first-recipe?bookId=${encodeURIComponent(bookId)}`);
   const [aiSettings, categories] = await Promise.all([
     getAISettings(),
     listCategories(bookId),
@@ -30,7 +32,7 @@ export default async function AddFirstRecipePage({ searchParams }: Props) {
   return (
     <AccountProvider isAdmin={isAdminEmail(user.email)} plan={billing.plan} initialMetricUnits={unitSettings?.metric_units ?? false}>
     <EntryShell
-      eyebrow="Step 2 of 3"
+      eyebrow="Optional"
       title="Add your first recipe"
       description="Start with a dish everyone knows. You can use a photo import, manual entry, or skip and come back later."
       maxWidth="xl"

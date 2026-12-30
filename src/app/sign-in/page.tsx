@@ -31,7 +31,9 @@ function cooldownKey(email: string) {
 
 function readRemainingCooldown(email: string): number {
   if (typeof window === "undefined") return 0;
-  const raw = window.sessionStorage.getItem(cooldownKey(email));
+  let raw: string | null;
+  try { raw = window.sessionStorage.getItem(cooldownKey(email)); }
+  catch { return 0; }
   if (!raw) return 0;
   const elapsed = (Date.now() - Number(raw)) / 1000;
   if (!Number.isFinite(elapsed) || elapsed < 0) return 0;
@@ -40,13 +42,16 @@ function readRemainingCooldown(email: string): number {
 
 function markCodeSent(email: string) {
   if (typeof window === "undefined") return;
-  window.sessionStorage.setItem(cooldownKey(email), String(Date.now()));
+  // A successful email request must still reach the code screen if storage is disabled.
+  try { window.sessionStorage.setItem(cooldownKey(email), String(Date.now())); }
+  catch { return; }
   window.dispatchEvent(new Event(COOLDOWN_CHANGED));
 }
 
 function clearCooldown(email: string) {
   if (typeof window === "undefined") return;
-  window.sessionStorage.removeItem(cooldownKey(email));
+  try { window.sessionStorage.removeItem(cooldownKey(email)); }
+  catch { return; }
   window.dispatchEvent(new Event(COOLDOWN_CHANGED));
 }
 
@@ -64,7 +69,16 @@ function subscribeToCooldown(onChange: () => void) {
   };
 }
 
-const OAUTH_ERRORS: Record<string, string> = {
+function sendCode(email: string, nextPath: string | null) {
+  return requestEmailOtp(email, nextPath).catch(() => ({
+    success: false as const,
+    rateLimited: false,
+    error: "We couldn’t reach Home Cooked. Check your connection and try again.",
+  }));
+}
+
+const SIGN_IN_ERRORS: Record<string, string> = {
+  email_link: "That email link is invalid or has expired. Request a new sign-in code to continue.",
   oauth_cancelled: "Google sign-in was cancelled.",
   oauth: "We couldn't finish signing you in with Google. Try a code instead.",
 };
@@ -72,16 +86,16 @@ const OAUTH_ERRORS: Record<string, string> = {
 function EmailStep({
   nextPath,
   initialEmail,
-  oauthError,
+  signInError,
   plusIntent,
 }: {
   nextPath: string | null;
   initialEmail: string;
-  oauthError: string | null;
+  signInError: string | null;
   plusIntent: boolean;
 }) {
   const router = useRouter();
-  const [serverError, setServerError] = useState<string | null>(oauthError);
+  const [serverError, setServerError] = useState<string | null>(signInError);
   const [googleLoading, setGoogleLoading] = useState(false);
 
   const {
@@ -95,7 +109,7 @@ function EmailStep({
 
   async function onSubmit(data: EmailEntryInput) {
     setServerError(null);
-    const result = await requestEmailOtp(data.email, nextPath);
+    const result = await sendCode(data.email, nextPath);
     if (!result.success) {
       setServerError(result.error);
       return;
@@ -118,7 +132,7 @@ function EmailStep({
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: callback.toString() },
-    });
+    }).catch(() => ({ error: true }));
     if (error) {
       setGoogleLoading(false);
       setServerError("We couldn't reach Google just now. Try a code instead.");
@@ -140,7 +154,7 @@ function EmailStep({
       footer={
         <div className="mt-5 space-y-2 text-center">
           <p className="text-sm text-ink-muted">
-            {plusIntent ? "Already have Home Cooked? We'll connect your Plus subscription to this account." : "New here? Use the same box. We’ll set you up automatically."}
+            {plusIntent ? "Already have Home Cooked? We'll connect your Plus subscription to this account." : "New here? Use the same box. We’ll help you get started after you sign in."}
           </p>
           <p className="text-sm font-semibold text-green-deep">
             {plusIntent ? (
@@ -257,7 +271,7 @@ function CodeStep({ email, nextPath, plusIntent }: { email: string; nextPath: st
   const resend = useCallback(async () => {
     setServerError(null);
     setResending(true);
-    const result = await requestEmailOtp(email, nextPath);
+    const result = await sendCode(email, nextPath);
     setResending(false);
     if (!result.success) {
       setServerError(result.error);
@@ -286,7 +300,7 @@ function CodeStep({ email, nextPath, plusIntent }: { email: string; nextPath: st
     setFocus("code");
   }
 
-  const backHref = nextPath ? `/sign-in?next=${encodeURIComponent(nextPath)}` : "/sign-in";
+  const backHref = plusIntent ? "/sign-in?plan=plus" : nextPath ? `/sign-in?next=${encodeURIComponent(nextPath)}` : "/sign-in";
 
   return (
     <EntryShell
@@ -296,7 +310,7 @@ function CodeStep({ email, nextPath, plusIntent }: { email: string; nextPath: st
       maxWidth="md"
       sideImageSrc="/images/entry/email.jpg"
       sideImageAlt="Laptop and coffee on a kitchen table"
-      sideTitle="One quick code, then your cookbook is ready."
+      sideTitle="Your sign-in code is on its way."
       sideDescription="Use the email link or type the code from your email and you're in. No password to set up or remember."
       sideNote="Almost ready to start cooking."
     >
@@ -334,7 +348,7 @@ function CodeStep({ email, nextPath, plusIntent }: { email: string; nextPath: st
           type="button"
           onClick={resend}
           disabled={cooldown > 0 || resending}
-          className="text-sm font-semibold text-green-deep transition hover:underline disabled:cursor-not-allowed disabled:text-ink-soft disabled:no-underline"
+          className="min-h-11 text-sm font-semibold text-green-deep transition hover:underline disabled:cursor-not-allowed disabled:text-ink-soft disabled:no-underline"
         >
           {resending
             ? "Sending…"
@@ -342,7 +356,7 @@ function CodeStep({ email, nextPath, plusIntent }: { email: string; nextPath: st
               ? `Resend code (${cooldown}s)`
               : "Resend code"}
         </button>
-        <Link href={backHref} className="text-sm font-semibold text-green-deep hover:underline">
+        <Link href={backHref} className="inline-flex min-h-11 items-center text-sm font-semibold text-green-deep hover:underline">
           Use a different email
         </Link>
       </div>
@@ -356,13 +370,13 @@ function SignInContent() {
   const nextPath = searchParams.get("next") ?? (plusIntent ? "/pricing?upgrade=1" : null);
   const email = searchParams.get("email") ?? "";
   const sent = searchParams.get("sent") === "1";
-  const oauthError = OAUTH_ERRORS[searchParams.get("error") ?? ""] ?? null;
+  const signInError = SIGN_IN_ERRORS[searchParams.get("error") ?? ""] ?? null;
 
   if (sent && email) {
     return <CodeStep key={email} email={email} nextPath={nextPath} plusIntent={plusIntent} />;
   }
 
-  return <EmailStep nextPath={nextPath} initialEmail={email} oauthError={oauthError} plusIntent={plusIntent} />;
+  return <EmailStep nextPath={nextPath} initialEmail={email} signInError={signInError} plusIntent={plusIntent} />;
 }
 
 export default function SignInPage() {

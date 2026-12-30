@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, BookOpen, Crown, Database, ScrollText, Search, UserRoundCheck, Users } from "lucide-react";
+import { allRows, loadAccounts } from "@/lib/admin/onboarding";
 import { requireAdmin } from "@/lib/admin";
 import { billingAccessSources, tierForBillingRecord } from "@/lib/entitlements";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -43,11 +44,8 @@ interface AdminBookRow {
   recipes: { id: string }[] | null;
 }
 
-interface AdminProfileRow {
-  id: string;
-  full_name: string | null;
-  avatar_url: string | null;
-  created_at: string | null;
+function rate(done: number, total: number) {
+  return total ? `${done}/${total} (${Math.round(done / total * 100)}%)` : "—";
 }
 
 function StatCard({
@@ -61,14 +59,14 @@ function StatCard({
 }) {
   return (
     <div className="rounded-md border border-line-soft bg-white-soft/70 p-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-1 sm:gap-4">
         <div>
           <p className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-ink-soft">{label}</p>
           <p className="mt-1 text-2xl font-black leading-none text-ink">
             {value === null ? <span aria-label={`${label} unavailable`}>—</span> : value.toLocaleString()}
           </p>
         </div>
-        <span className="flex size-10 items-center justify-center rounded-sm bg-green-pale text-green-deep">{icon}</span>
+        <span className="hidden size-10 shrink-0 items-center justify-center rounded-sm bg-green-pale text-green-deep sm:flex">{icon}</span>
       </div>
     </div>
   );
@@ -80,28 +78,28 @@ export default async function AdminPage({
   searchParams: Promise<AdminSearchParams>;
 }) {
   const adminUser = await requireAdmin();
-  const { q = "" } = await searchParams;
-  const query = q.trim();
+  const { q } = await searchParams;
+  const query = typeof q === "string" ? q.trim() : "";
   const admin = createServiceClient();
 
   const [
-    { count: profileCount, error: profileCountError },
+    setup,
     { count: bookCount, error: bookCountError },
     { count: recipeCount, error: recipeCountError },
     { count: completedSignupCount, error: completedSignupError },
     { data: firstSignupRows, error: firstSignupError },
     { data: signupTrackingConfig },
     { data: books, error: bookSearchError },
-    { data: profiles, error: profilesError },
     { data: allCookbooks },
     { data: allMemberships },
     { data: pendingInviteRows },
-    { data: authUsers },
+    { count: pendingAlerts },
+    { count: failedAlerts },
     { data: billingRows, error: billingError },
     { data: auditRows, error: auditError },
     { data: collectionSourceBooks, error: collectionSourceError },
   ] = await Promise.all([
-    admin.from("profiles").select("id", { count: "exact", head: true }),
+    loadAccounts(admin),
     admin.from("recipe_books").select("id", { count: "exact", head: true }),
     admin.from("recipes").select("id", { count: "exact", head: true }),
     admin.from("signup_conversion_tracking").select("user_id", { count: "exact", head: true }),
@@ -119,17 +117,6 @@ export default async function AdminPage({
           .select("id,title,description,cover_style,owner_id,created_at,owner:profiles!owner_id(full_name),members:book_members(id),recipes(id)")
           .order("created_at", { ascending: false })
           .limit(8),
-    // All profiles (search-filtered by name when a query is present).
-    query
-      ? admin
-          .from("profiles")
-          .select("id,full_name,avatar_url,created_at")
-          .ilike("full_name", `%${query}%`)
-          .order("created_at", { ascending: false })
-      : admin
-          .from("profiles")
-          .select("id,full_name,avatar_url,created_at")
-          .order("created_at", { ascending: false }),
     // Only cookbooks the admin personally keeps — being an admin does not grant
     // the right to share other users' private books.
     admin
@@ -145,9 +132,10 @@ export default async function AdminPage({
       .select("book_id,email")
       .is("accepted_at", null)
       .gte("expires_at", new Date().toISOString()),
-    // Emails live in auth.users, not profiles — fetch them to label rows.
-    admin.auth.admin.listUsers({ perPage: 1000 }),
-    admin.from("billing_accounts").select("user_id,status,plan,grandfathered_plus,stripe_subscription_id,refunded_subscription_id,cancel_at_period_end,current_period_end,apple_plus_status,apple_plus_expires_at").order("updated_at", { ascending: false }),
+    admin.from("onboarding_push_deliveries").select("user_id", { count: "exact", head: true }).eq("status", "pending"),
+    admin.from("onboarding_push_deliveries").select("user_id", { count: "exact", head: true }).eq("status", "failed"),
+    allRows((offset, limit) => admin.from("billing_accounts").select("user_id,status,plan,grandfathered_plus,stripe_subscription_id,refunded_subscription_id,cancel_at_period_end,current_period_end,apple_plus_status,apple_plus_expires_at")
+      .order("user_id").range(offset, offset + limit - 1)),
     // Recent privileged actions for the audit log feed.
     admin
       .from("admin_actions")
@@ -160,7 +148,7 @@ export default async function AdminPage({
   ]);
 
   const bookRows = (books ?? []) as AdminBookRow[];
-  const profileRows = (profiles ?? []) as AdminProfileRow[];
+
   const collectionBooks = (collectionSourceBooks ?? []).map((book) => {
     const collection = one(book.official_collections);
     return {
@@ -172,23 +160,17 @@ export default async function AdminPage({
     };
   });
 
-  const emailById = new Map<string, string>();
-  for (const authUser of authUsers?.users ?? []) {
-    if (authUser.email) emailById.set(authUser.id, authUser.email);
-  }
-
-  const shareProfiles = profileRows.map((profile) => ({
-    id: profile.id,
-    name: profile.full_name ?? "",
-    email: emailById.get(profile.id) ?? null,
-  }));
+  const search = query.toLowerCase();
+  const shareProfiles = setup.accounts
+    .filter(({ name, email }) => !search || `${name} ${email ?? ""}`.toLowerCase().includes(search))
+    .map(({ id, name, email, status, statusLabel }) => ({ id, name, email, status, statusLabel }));
   const billingByUser = new Map((billingRows ?? []).map((row) => [row.user_id, row]));
   const firstSignupIds = new Map((firstSignupRows ?? []).map((row, index) => [row.user_id, index + 1]));
   const firstSignupGrantCount = (firstSignupRows ?? []).filter((row) => billingByUser.get(row.user_id)?.grandfathered_plus === true).length;
-  const entitlementRows: AdminEntitlementRow[] = profileRows.map((profile) => {
+  const entitlementRows: AdminEntitlementRow[] = shareProfiles.map((profile) => {
     const billing = billingByUser.get(profile.id);
     const tier = tierForBillingRecord(billing ?? null);
-    return { id: profile.id, name: profile.full_name ?? "Unnamed profile", email: emailById.get(profile.id) ?? null, tier, accessSources: billingAccessSources(billing ?? null), launchSignupNumber: firstSignupIds.get(profile.id) ?? null };
+    return { ...profile, tier, accessSources: billingAccessSources(billing ?? null), launchSignupNumber: firstSignupIds.get(profile.id) ?? null };
   });
   const shareCookbooks = (allCookbooks ?? [])
     .map((row) => {
@@ -237,7 +219,7 @@ export default async function AdminPage({
           </div>
 
           <form action="/app/admin" className="flex w-full max-w-md items-end gap-2">
-            <div className="min-w-0 flex-1"><Input label="Search cookbooks and profiles" name="q" defaultValue={query} placeholder="Search by name" rightElement={<Search size={17} aria-hidden="true" className="text-ink-soft" />} /></div>
+            <div className="min-w-0 flex-1"><Input label="Search cookbooks and profiles" name="q" defaultValue={query} placeholder="Name, email or cookbook" rightElement={<Search size={17} aria-hidden="true" className="text-ink-soft" />} /></div>
             <Button type="submit" variant="secondary">Search</Button>
           </form>
         </div>
@@ -248,20 +230,41 @@ export default async function AdminPage({
               <h2 id="admin-overview-heading" className="text-2xl font-bold leading-tight text-green-deep" style={{ fontFamily: "var(--font-playfair)" }}>Overview</h2>
               <p className="mt-1 text-sm text-ink-muted">Your Home Cooked community at a glance.</p>
             </div>
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-              <StatCard label="Profiles" value={profileCountError ? null : profileCount ?? 0} icon={<Users size={16} />} />
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+              <StatCard label="Completed profiles" value={setup.completed} icon={<Users size={16} />} />
               <StatCard label="Cookbooks" value={bookCountError ? null : bookCount ?? 0} icon={<BookOpen size={16} />} />
               <StatCard label="Recipes" value={recipeCountError ? null : recipeCount ?? 0} icon={<Database size={16} />} />
-              <StatCard label="Completed signups" value={completedSignupError ? null : completedSignupCount ?? 0} icon={<UserRoundCheck size={16} />} />
+              <StatCard label="Completed setups" value={setup.newSetups} icon={<UserRoundCheck size={16} />} />
+              <StatCard label="First web sign-ins" value={completedSignupError ? null : completedSignupCount ?? 0} icon={<UserRoundCheck size={16} />} />
             </div>
             <p className="py-3 text-xs leading-relaxed text-ink-muted">
               {completedSignupError
                 ? "Signup tracking is unavailable. Reload the page or check the signup tracking setup."
-                : `Completed signups since ${signupTrackingConfig?.started_at ? new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(signupTrackingConfig.started_at)) : "tracking began"}. Compare with public visitors in Vercel Web Analytics for the same period and production environment.`}
-              {(profileCountError || bookCountError || recipeCountError) && " Some counts could not be loaded. Reload the page to try again."}
+                : `First web sign-ins since ${signupTrackingConfig?.started_at ? new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(signupTrackingConfig.started_at)) : "tracking began"}.`}
+              {setup.unavailable
+                ? " Setup status is unavailable. Check the onboarding migration and reload."
+                : ` Completed setups count new accounts since ${formatDateTime(setup.startedAt!)}. Completed profiles include earlier members.`}
+              {(bookCountError || recipeCountError) && " Some counts could not be loaded. Reload the page to try again."}
             </p>
           </div>
         </section>
+
+        <details className="recipe-card px-5">
+          <summary className="cursor-pointer py-4 text-sm font-bold text-green-deep">Setup by verification week</summary>
+          <p className="mb-3 text-xs text-ink-muted">New verified accounts since tracking began. Each column includes people who have had the full time to finish. Weeks start Monday in UTC.</p>
+          {setup.weeks.length ? (
+            <table className="mb-4 w-full text-left text-sm text-ink">
+              <thead><tr><th>Week of</th><th>Within 24h</th><th>Within 7 days</th></tr></thead>
+              <tbody>{setup.weeks.map((week) => (
+                <tr key={week.week} className="border-t border-line-soft">
+                  <th className="py-2 font-semibold">{week.week}</th>
+                  <td>{rate(week.dayDone, week.dayTotal)}</td>
+                  <td>{rate(week.weekDone, week.weekTotal)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          ) : <p className="pb-4 text-sm text-ink-muted">{setup.unavailable ? "Setup tracking is unavailable." : "No verified accounts yet."}</p>}
+        </details>
 
         <section className="mt-5 recipe-card p-5" aria-labelledby="launch-plus-heading">
           <div className="flex items-center gap-2">
@@ -278,7 +281,7 @@ export default async function AdminPage({
                 <StatCard label="Signups in cohort" value={firstSignupRows?.length ?? 0} icon={<Users size={21} />} />
               </div>
               <p className="mt-3 text-xs leading-relaxed text-ink-muted">
-                The first 50 completed new sign-ins since tracking began form this cohort. Grants are manual: use Account tiers below for people marked “First 50.” The remaining count falls only when a cohort member has an active lifetime Plus grant; revoking one restores a spot. Paid Plus alone and older grandfathered accounts do not consume a spot.
+                The first 50 new sign-ins since tracking began form this cohort. Use Account tiers to grant access to people marked “First 50.” An active lifetime Plus grant uses one spot. Revoking it restores the spot. Paid Plus alone and older grandfathered accounts do not consume a spot.
               </p>
             </>
           )}
@@ -288,16 +291,21 @@ export default async function AdminPage({
 
         <section className="mt-4">
           <PushSubscriptionToggle />
+          <p className="mt-2 text-xs text-ink-muted">
+            {process.env.ONBOARDING_PUSH_ENABLED !== "true" && "Setup alerts are paused. "}
+            {pendingAlerts == null || failedAlerts == null ? "Delivery status unavailable." :
+              `${pendingAlerts} pending and ${failedAlerts} failed setup notifications across admin devices.`}
+          </p>
         </section>
 
-        {profilesError || billingError || firstSignupError ? (
+        {setup.profilesError || billingError || firstSignupError ? (
           <section className="mt-6" aria-labelledby="account-tiers-error-heading">
             <Card>
               <h2 id="account-tiers-error-heading" className="text-2xl font-bold leading-tight text-green-deep" style={{ fontFamily: "var(--font-playfair)" }}>Account tiers</h2>
               <p role="alert" className="mt-2 text-sm text-danger">Account tiers could not be loaded. Refresh the page to try again.</p>
             </Card>
           </section>
-        ) : <AdminEntitlements rows={entitlementRows} />}
+        ) : <AdminEntitlements key={query} rows={entitlementRows} searching={Boolean(query) || setup.unavailable} />}
 
         <section className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(320px,0.7fr)]">
           <Card padded={false} className="flex max-h-[34rem] flex-col overflow-hidden">
@@ -327,7 +335,7 @@ export default async function AdminPage({
             </div>
           </Card>
 
-          <AdminShareProfiles
+          <AdminShareProfiles key={query} searching={Boolean(query) || setup.unavailable} unavailable={setup.profilesError}
             profiles={shareProfiles}
             cookbooks={shareCookbooks}
             memberships={membershipKeys}

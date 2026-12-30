@@ -69,17 +69,3 @@ export async function sendAdminPush(payload: AdminPushPayload) {
     })
   );
 }
-
-export async function notifyAdminOfNewSignup({
-  email,
-  fullName,
-}: {
-  email: string;
-  fullName?: string | null;
-}) {
-  await sendAdminPush({
-    title: "New Home Cooked signup",
-    body: fullName ? `${fullName} signed up with ${email}.` : `${email} signed up.`,
-    url: "/app/admin",
-  });
-}

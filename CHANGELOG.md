@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.0] - 2026-12-30
+
+### Onboarding
+
+- Combine display name and first cookbook setup, invitation acceptance or collection signup. Keep invitations explicit, preserve email-link destinations and let Free and Plus members edit their names.
+- Require a usable name for new and returning members, including native clients. Recognize existing members without sending historical alerts or changing their Plus access.
+- Track completed setups separately from first sign-ins. Show incomplete registrations through Admin filters and queue signup alerts only after the first successful setup.
+
 ## [1.4.2] - 2026-12-26
 
 ### Updates

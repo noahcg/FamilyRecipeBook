@@ -23,7 +23,9 @@ Grouped by feature. Each row names the capturing surface and where it lands.
 ### Account & identity
 | Data | Captured in | Stored in |
 |---|---|---|
-| Full name | `src/app/sign-up/page.tsx` | `auth.users.user_metadata.full_name`, mirrored to `profiles.full_name` |
+| Display name | Web and iOS setup, provider prefill and Settings | `profiles.full_name` and web auth email metadata |
+| Onboarding completion | First successful create, join or collection addition | `onboarding_completions` stores user ID, method and time. Historical records have no completion timestamp. |
+| Admin signup alerts | Onboarding completion | `onboarding_push_deliveries` stores user and subscription IDs, lease, status and retry metadata. Both IDs cascade on deletion. |
 | Email address | sign-up / sign-in / forgot-password | `auth.users.email` |
 | Password | sign-up / sign-in / reset-password | `auth.users` (hashed by Supabase) |
 

@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { onboardingAccessError } from "@/lib/onboardingAccess";
+import { scheduleOnboardingPushes } from "@/lib/push/onboarding";
 import { z } from "zod";
 import { getAppBaseUrl } from "@/lib/appUrl";
 import { getInvitationOwnerHasPlus } from "@/lib/entitlements";
-import { getUser } from "@/lib/auth";
+import { getUser, requireUser } from "@/lib/auth";
 import { canManageMembers } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -119,13 +121,16 @@ export async function lookupShareableInvitation(token: string, includeAccess = f
   };
 }
 
-export async function acceptShareableInvitation(token: string): Promise<ActionResult<{ bookId: string }>> {
+export async function acceptShareableInvitation(token: string, expectedUserId?: string): Promise<ActionResult<{ bookId: string }>> {
   if (!tokenSchema.safeParse(token).success) return { success: false, error: "This invitation link is invalid." };
-  const user = await getUser();
-  if (!user) return { success: false, error: "Sign in to join this cookbook." };
+  const user = await requireUser();
+  const accessError = await onboardingAccessError(user, expectedUserId);
+  if (accessError) return { success: false, error: accessError };
+
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("accept_book_invitation_link", { invitation_token: token });
   if (error || !data) return { success: false, error: error?.message ?? "Could not join the cookbook. Please try again." };
+  scheduleOnboardingPushes();
   const bookId = data as string;
   revalidateBook(bookId);
   revalidatePath(`/app/books/${bookId}`);

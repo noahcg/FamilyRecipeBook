@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { requireProfileName } from "@/lib/profileCompletion";
 import { requireUser } from "@/lib/auth";
 import { getBookSharingAllowance } from "@/lib/entitlements";
 import { redirect } from "next/navigation";
@@ -18,12 +19,13 @@ export default async function AddMemberOnboardingPage({ searchParams }: Props) {
   if (!bookId) redirect("/onboarding/create-book");
   const book = await getBook(bookId);
   const user = await requireUser();
+  await requireProfileName(user.id, `/onboarding/add-member?bookId=${encodeURIComponent(bookId)}`);
   if (!book || !book.members?.some((member) => member.user_id === user.id && member.role === "keeper")) notFound();
   const sharingAllowance = await getBookSharingAllowance(bookId).catch(() => null);
 
   return (
     <EntryShell
-      eyebrow="Step 2 of 2"
+      eyebrow="Optional"
       title={book?.sharing_enabled ? "Share this book with someone" : "Your private cookbook is ready"}
       description={
         book?.sharing_enabled

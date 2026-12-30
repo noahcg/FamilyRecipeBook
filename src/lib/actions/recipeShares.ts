@@ -1,6 +1,8 @@
 "use server";
 
 import { z } from "zod";
+import { redirect } from "next/navigation";
+import { requireProfileName } from "@/lib/profileCompletion";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -92,7 +94,8 @@ export async function saveSharedRecipe(shareId: string): Promise<ActionResult<{ 
   const recipe = await getPublicSharedRecipe(shareId);
   if (!recipe) return { success: false, error: "This shared recipe is no longer available." };
   const supabase = await createClient();
-  const { data: memberships } = await supabase.from("book_members").select("book_id, role").eq("user_id", user.id).order("created_at");
+  const { data: memberships, error } = await supabase.from("book_members").select("book_id, role").eq("user_id", user.id).order("created_at");
+  if (error) return { success: false, error: "We couldn’t check your cookbooks. Please try again." };
   let destination: { book_id: string; role: BookRole } | undefined;
   let hasFullCookbook = false;
   for (const membership of (memberships ?? []) as { book_id: string; role: BookRole }[]) {
@@ -104,12 +107,11 @@ export async function saveSharedRecipe(shareId: string): Promise<ActionResult<{ 
     }
     if (access.canContribute && access.limit !== null && access.used >= access.limit) hasFullCookbook = true;
   }
-  if (!destination) return {
-    success: false,
-    error: hasFullCookbook
-      ? "Your Free cookbook already has 50 recipes. Upgrade to Plus to keep saving."
-      : "Create a cookbook before saving recipes.",
-  };
+  if (!destination) {
+    if (hasFullCookbook) return { success: false, error: "Your Free cookbook already has 50 recipes. Upgrade to Plus to keep saving." };
+    redirect(`/onboarding/create-book?recipe=${shareId}`);
+  }
+  await requireProfileName(user.id, `/r/${shareId}#save`);
   // Reuse the atomic recipe writer so a failed child insert never leaves a
   // partially saved public recipe or reports a false success.
   const result = await createRecipe(destination.book_id, {

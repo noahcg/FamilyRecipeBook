@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const bookFields = {
-  title: z.string().min(1, "Give your book a title").max(100),
+  title: z.string().trim().min(1, "Give your book a title").max(100),
   description: z.string().max(500).optional(),
   // A hex color chosen from the palette, or a legacy named style on older books.
   cover_style: z

@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { onboardingAccessError } from "@/lib/onboardingAccess";
+import { scheduleOnboardingPushes } from "@/lib/push/onboarding";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -115,13 +117,17 @@ async function getSharingBlockers(
 }
 
 export async function createBook(
-  input: CreateBookInput
+  input: CreateBookInput,
+  expectedUserId?: string,
 ): Promise<{ success: true; data: RecipeBook } | CookbookCreationError> {
   const user = await requireUser();
   const parsed = createBookSchema.safeParse(input);
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0].message };
   }
+
+  const accessError = await onboardingAccessError(user, expectedUserId);
+  if (accessError) return { success: false, error: accessError };
 
   // Use service client so the DB trigger (handle_new_recipe_book) can insert
   // into book_members without being blocked by RLS. Auth is enforced above
@@ -137,6 +143,7 @@ export async function createBook(
     return data;
   };
   const finish = (book: RecipeBook) => {
+    scheduleOnboardingPushes();
     revalidatePath("/app");
     return { success: true, data: book } as const;
   };
