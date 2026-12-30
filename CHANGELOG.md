@@ -8,6 +8,18 @@
 - Require a usable name for new and returning members, including native clients. Recognize existing members without sending historical alerts or changing their Plus access.
 - Track completed setups separately from first sign-ins. Show incomplete registrations through Admin filters and queue signup alerts only after the first successful setup.
 
+## [1.4.2] - 2026-12-26
+
+### Updates
+
+- Float the signed-in App Store notice above the interface without shifting page content.
+
+## [1.4.1] - 2026-12-26
+
+### Updates
+
+- Add a dismissible App Store announcement to signed-in Home and My Bookshelf.
+
 ## [1.4.0] - 2026-12-22
 
 ### Updates

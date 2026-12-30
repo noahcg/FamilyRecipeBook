@@ -19,6 +19,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { AppStoreAnnouncement } from "@/components/layout/AppStoreAnnouncement";
 import { BrandLockup } from "@/components/ui/BrandLockup";
 import { getVisibleFocusable } from "@/lib/a11y";
 import { useModalFocus } from "@/lib/hooks/useModalFocus";
@@ -39,6 +40,7 @@ interface AppShellProps {
   // Onboarding mode: keep the shell chrome but hide navigation so a user
   // without a book can't wander into the app before finishing onboarding.
   lockNav?: boolean;
+  appStoreAnnouncement?: boolean;
   mobileSideDrawer?: {
     label: string;
     ariaLabel: string;
@@ -108,7 +110,7 @@ const railItemClass = (isActive: boolean) =>
       : "text-ink hover:bg-green-soft/55 hover:text-green-deep"
   );
 
-export function AppShell({ children, lockNav = false, mobileSideDrawer }: AppShellProps) {
+export function AppShell({ children, lockNav = false, appStoreAnnouncement = false, mobileSideDrawer }: AppShellProps) {
   const pathname = usePathname();
   // usePathname can differ between the server snapshot and the browser when a
   // route was reached through a rewrite or client navigation. Keep the first
@@ -240,6 +242,7 @@ export function AppShell({ children, lockNav = false, mobileSideDrawer }: AppShe
         tabIndex={-1}
         className="cookbook-main-panel relative z-10 mx-auto min-h-dvh max-w-[760px] pb-[calc(6.75rem+env(safe-area-inset-bottom,0px))] focus:shadow-none focus:outline-none focus-visible:shadow-none focus-visible:outline-none lg:mx-0 lg:my-4 lg:max-w-none lg:min-h-[calc(100dvh-2rem)] lg:rounded-xl lg:rounded-tl-none lg:rounded-bl-none lg:pb-0"
       >
+        {appStoreAnnouncement && <AppStoreAnnouncement />}
         {children}
       </main>
       </div>
